@@ -14,6 +14,7 @@ ApplyPilot setup/auto/screened.txt
 ApplyPilot setup/auto/prefiltered.txt
 ApplyPilot setup/auto/account_sites.json
 ApplyPilot setup/auto/ats_boards.json
+ApplyPilot setup/auto/glassdoor_bridge_seen.txt
 ApplyPilot setup/auto/h1b_tiers.json
 ApplyPilot setup/auto/claims/
 ApplyPilot setup/auto/run_logs/
