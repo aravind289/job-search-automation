@@ -70,6 +70,15 @@
   "_gmail_address": "Your own address, so the email tracker can ignore messages you sent.",
   "gmail_address": "you@example.com",
 
+  "_include_account_sites": "true keeps jobs on sites that need a sign-in (Workday, iCIMS...) in the queue, grouped, so you can sign in once and work through them. false drops them.",
+  "include_account_sites": true,
+
+  "_apply_order": "Order the site groups are worked in. glassdoor_workday = found on Glassdoor, applies on Workday; workday; glassdoor; linkedin; other_signin = other sites that need an account; other = everything else.",
+  "apply_order": ["glassdoor_workday", "workday", "glassdoor", "linkedin", "other_signin", "other"],
+
+  "_tabs_per_group": "How many tabs auto/open_tabs.py opens per site group at a time.",
+  "tabs_per_group": 10,
+
   "_launchd_label": "Name of the macOS background job that runs the scan pipeline.",
   "launchd_label": "com.applypilot.pipeline"
 }
