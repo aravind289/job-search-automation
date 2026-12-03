@@ -112,6 +112,37 @@ python3 "ApplyPilot setup/dashboard.py"                                         
 
 In Claude Code: `/setup` to change answers or resumes, `/apply` to apply.
 
+## Dashboard
+
+A local page that shows your whole job search in one place. It runs on your Mac, only reads your data, and refreshes itself every few seconds.
+
+**Launch it** (either way):
+
+```bash
+python3 start.py          # then choose 5. Open the dashboard
+```
+
+```bash
+python3 "ApplyPilot setup/dashboard.py"
+```
+
+Then open **http://127.0.0.1:8765** in Chrome. Leave the terminal window open while you use it; press `Ctrl+C` there to stop it. If port 8765 is taken, add `--port 8766` and open that port instead.
+
+**What's on it:**
+
+| Tab | What it shows |
+|---|---|
+| Today | What's happening right now, and an **Apply now** button (tick Claude and/or Codex) that queues a request for an agent |
+| Applications | Applications sent today, plus application statuses and recruiter emails read from your Gmail |
+| Daily | Day by day: jobs found, scored, scored 8+, applied. Click a day to filter the Jobs tab to it |
+| Jobs | Every job found, with filters (status, score, remote/on-site, company, role type, pay) and top companies |
+| Drafts | Resumes and cover letters ApplyPilot drafted. Not fact-checked: read every line against your real resume before using one |
+| Insights | Fit scores, pay ranges and how much of the scan has been scored |
+| Live workflow | Each job moving live from found to scored to rules check to applied, plus today's application outcomes |
+| Health | Scoring health, pipeline activity and the latest scores |
+
+The menu and **Run / Stop** buttons at the top start or stop an ApplyPilot run: find new jobs, score them, or both (the drafting options make the unchecked drafts above). **Apply now** only adds a request to the queue: the dashboard never applies or fills forms itself, and it never starts Claude. An agent session (`/apply`) picks the request up.
+
 ## Token usage
 
 Most of the work is free, and only two things use your Claude plan.
@@ -148,7 +179,7 @@ See your usage in Claude under Settings > Usage.
 | `ApplyPilot setup/auto/record.sh`, `apply_control.py` | Logging each outcome; claims so two agents never take the same job |
 | `ApplyPilot setup/resume_tools/` | ATS check, job-description sampler, fact checker, PDF maker |
 | `ApplyPilot setup/tracker/` | Reads application emails for statuses and recruiter leads |
-| `ApplyPilot setup/dashboard.py` | Local dashboard |
+| `ApplyPilot setup/dashboard.py` | Local dashboard (http://127.0.0.1:8765) |
 | `ApplyPilot setup/local-patches/` | Optional: continuous scanning and model rotation (see its README) |
 
 ## Privacy
