@@ -39,10 +39,17 @@ UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML,
 FDE_MIN = 6  # Forward Deployed Product Manager roles qualify at 6+, same as build_queue.py
 
 
-def fetch(url, timeout=12):
+# 2026-12-03: large board APIs (some are 10+ MB) were cut at 1.5 MB, failed to parse and were silently skipped.
+# fetch() now takes a byte limit; board calls pass BOARD_LIMIT / BOARD_TIMEOUT. Pages keep 1.5 MB / 12 s.
+BOARD_LIMIT = 40_000_000
+BOARD_TIMEOUT = 60
+
+
+def fetch(url, timeout=12, limit=1_500_000):
+    """Body of url as text, reading at most `limit` bytes."""
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "text/html,application/json"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.read(1_500_000).decode("utf-8", "replace")
+        return r.read(limit).decode("utf-8", "replace")
 
 
 def text_of(fragment):
@@ -80,17 +87,17 @@ def board_jobs(kind, slug):
     """Open jobs on one public board as [(title, apply_url)], or None if the board doesn't exist."""
     try:
         if kind == "greenhouse":
-            d = json.loads(fetch(f"https://boards-api.greenhouse.io/v1/boards/{slug}/jobs"))
+            d = json.loads(fetch(f"https://boards-api.greenhouse.io/v1/boards/{slug}/jobs", BOARD_TIMEOUT, BOARD_LIMIT))
             return [(j["title"], j["absolute_url"], (j.get("location") or {}).get("name", "")) for j in d.get("jobs", [])]
         if kind == "lever":
-            d = json.loads(fetch(f"https://api.lever.co/v0/postings/{slug}?mode=json"))
+            d = json.loads(fetch(f"https://api.lever.co/v0/postings/{slug}?mode=json", BOARD_TIMEOUT, BOARD_LIMIT))
             return [(j["text"], j.get("applyUrl") or j["hostedUrl"], (j.get("categories") or {}).get("location", ""))
                     for j in d] if isinstance(d, list) else None
         if kind == "ashby":
-            d = json.loads(fetch(f"https://api.ashbyhq.com/posting-api/job-board/{slug}"))
+            d = json.loads(fetch(f"https://api.ashbyhq.com/posting-api/job-board/{slug}", BOARD_TIMEOUT, BOARD_LIMIT))
             return [(j["title"], j.get("applyUrl") or j["jobUrl"], j.get("location") or "") for j in d.get("jobs", [])]
         if kind == "workable":
-            d = json.loads(fetch(f"https://apply.workable.com/api/v1/widget/accounts/{slug}"))
+            d = json.loads(fetch(f"https://apply.workable.com/api/v1/widget/accounts/{slug}", BOARD_TIMEOUT, BOARD_LIMIT))
             return [(j["title"], j["url"], ", ".join(x for x in (j.get("city"), j.get("state"), j.get("country")) if x))
                     for j in d.get("jobs", [])]
     except urllib.error.HTTPError as e:

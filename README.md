@@ -55,6 +55,7 @@ If your titles span different kinds of roles (say Product Manager and Business A
 
 ```
  1. Find        ApplyPilot scans LinkedIn, Indeed and Glassdoor for your titles and locations
+ 1b. Match      Glassdoor listings matched to the company's own job posting (description + Apply link), daily
  2. Pre-filter  free local rules set aside jobs you'd never apply to (wrong title, non-US, no sponsorship...)
  3. Score       free AI models rate each remaining job 1-10 against your base resume
  4. Queue       your rules (score, title, level, pay, company cap...), dead links dropped, a resume picked per job
@@ -82,7 +83,7 @@ If your titles span different kinds of roles (say Product Manager and Business A
 | 5 | `other_signin` | Other sites that need an account (iCIMS, Taleo, SuccessFactors...) |
 | 6 | `other` | Everything else (Indeed, Greenhouse, Lever, Ashby...) |
 
-**Glassdoor caveat:** Glassdoor gives the scanner only a title and a company (no description, no Apply link), so Glassdoor listings can't be scored on their own and the two Glassdoor groups stay empty until a listing is matched to the company's own job posting. That matching step is not in this kit yet; LinkedIn, Indeed and Workday work today.
+**Glassdoor jobs.** Glassdoor gives the scanner only a title and a company (no description, no Apply link), so a Glassdoor listing can't be scored on its own. Once a day the pipeline runs `auto/glassdoor_bridge.py`: it takes recent Glassdoor listings whose titles pass your `scan_title_keep` / `scan_title_drop` / `title_exclude` rules, looks each one up on the company's own public Ashby, Greenhouse, Lever or Workable board, and when exactly one opening there has the same title (and a fitting location) adds that posting, with its full description and Apply link, as a new job. It is then pre-filtered, scored and queued like any other job, in the `glassdoor` group. Public APIs only, no AI, and it only adds rows. Run it by hand with `python3 "ApplyPilot setup/auto/glassdoor_bridge.py" --dry-run` to see what it would add. Companies that hire only through Workday or their own career site aren't matched yet, so `glassdoor_workday` stays mostly empty.
 
 The queue is worked one group at a time in that order, best jobs first inside each group. Change the order with `apply_order` in `config/settings.json`. Set `include_account_sites` to `false` to leave sign-in sites out entirely.
 
@@ -144,6 +145,7 @@ See your usage in Claude under Settings > Usage.
 | `ApplyPilot setup/setup_wizard.py` | The terminal version of the setup questions |
 | `ApplyPilot setup/auto/build_queue.py` | Every filter rule, site groups and the order |
 | `ApplyPilot setup/auto/site_groups.py`, `open_tabs.py` | Site grouping; opening a group as tabs |
+| `ApplyPilot setup/auto/glassdoor_bridge.py` | Daily: Glassdoor listings matched to the company's own Ashby / Greenhouse / Lever / Workable posting |
 | `ApplyPilot setup/auto/apply_task_prompt.md` | The rulebook an agent follows when applying |
 | `ApplyPilot setup/auto/record.sh`, `apply_control.py` | Logging each outcome; claims so two agents never take the same job |
 | `ApplyPilot setup/resume_tools/` | ATS check, job-description sampler, fact checker, PDF maker |

@@ -8,6 +8,8 @@
 #   then OpenRouter once a day (up to OPENROUTER_DAILY jobs, only if OPENROUTER_API_KEY is in .env;
 #   if its model is rate-limited, the rest goes to OPENROUTER_FALLBACK),
 #   then Groq; Gemini and Groq each rotate through several free models (see GEMINI_MODELS / GROQ_MODELS).
+# - Once a day, auto/glassdoor_bridge.py matches recent Glassdoor listings (title and company only) to the company's
+#   own Ashby / Greenhouse / Lever / Workable posting and adds those postings for scoring (2026-12-03).
 # - After scoring, auto/apply_trigger.py queues an application batch whenever 10 more jobs are ready.
 # Never runs `applypilot apply`.
 
@@ -64,6 +66,8 @@ while true; do
   fi
 
   python3 "$A/exclude_lead.py" >> "$L" 2>&1   # never score Lead roles
+  # 2026-12-03: once a day, give Glassdoor listings a description and apply link from the company's own job board
+  [ -n "$REPO" ] && python3 "$REPO/auto/glassdoor_bridge.py" --daily >> "$L" 2>&1
   # set aside jobs that can never be applied to (wrong title, no sponsorship, excluded industry, account-only site when include_account_sites is off)
   [ -n "$REPO" ] && python3 "$REPO/auto/prefilter.py" >> "$L" 2>&1
 
