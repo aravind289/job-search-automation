@@ -27,12 +27,14 @@ Open Terminal and run:
 ```bash
 git clone https://github.com/aravindramesh2806/job-search-automation.git
 cd job-search-automation
-claude
+python3 start.py
 ```
+
+`start.py` asks the setup questions the first time (it offers Claude's `/setup`, or the same questions in the terminal), then asks whether to run a session.
 
 ## Step 2: Set it up with Claude
 
-In Claude Code, type:
+If you chose Claude in `start.py`, this has already started. Otherwise, in Claude Code, type:
 
 ```
 /setup
@@ -40,7 +42,7 @@ In Claude Code, type:
 
 Claude will:
 
-1. **Ask for your resume** and read it.
+1. **Ask for your resume**, read it, give it an ATS score with fixes, and recommend whether to use one resume or one per type of role.
 2. **Ask for your details** a few questions at a time: contact, work authorization, experience, pay, start date, relocation, and the questions application forms usually ask.
 3. **Ask which roles and locations** you want, which titles, levels and companies to skip, and your salary minimum.
 4. **Read everything back** for you to confirm. Nothing is guessed.
@@ -77,9 +79,10 @@ Then open http://127.0.0.1:8765.
 
 ## Step 5: Apply
 
-Open Chrome (signed in to LinkedIn if you want Easy Apply), then ask Claude:
+Jobs are grouped by site and worked in this order: Glassdoor jobs that apply on Workday, Workday, Glassdoor, LinkedIn, other sites that need an account, then the rest.
 
-> Apply to the top 5 jobs in the queue. Follow "ApplyPilot setup/auto/apply_task_prompt.md".
+- **Yourself:** `python3 "ApplyPilot setup/auto/open_tabs.py"` opens the next group as Chrome tabs (10 at a time) and lists the resume to use for each.
+- **With Claude:** install the [Claude in Chrome](https://claude.ai/chrome) extension, sign in, keep Chrome open, then run `claude --chrome` and type `/apply` (or pick option 4 in `start.py`).
 
 Claude claims each job, fills the form only from your details, uploads the right resume, submits, and logs the result. It stops at your usage limit. Jobs it can't finish are marked "WAITING - needs you" with the reason, so you can complete them yourself.
 

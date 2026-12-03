@@ -6,7 +6,7 @@ Usage: python3 prefilter.py          -> marks them, prints counts
 
 A job is set aside (no AI used) when its title doesn't match scan_title_keep in config/settings.json, its
 listing refuses visa sponsorship (only when need_sponsorship is on), it's in an excluded industry, it's
-outside the US (when us_only is on), or it's on an account-only site. It gets fit_score 1 with score_reasoning "Auto-filtered (no AI): <reason>".
+outside the US (when us_only is on), or (only when include_account_sites is false) it's on an account-only site. It gets fit_score 1 with score_reasoning "Auto-filtered (no AI): <reason>".
 Every change is appended to prefiltered.txt so --undo can reverse it exactly.
 """
 import re, sqlite3, sys
@@ -24,10 +24,13 @@ TAG = "Auto-filtered (no AI): "
 # same rules build_queue.py applies before applying
 src = (HERE / "build_queue.py").read_text()
 ns = {"re": re}
-for name in ("SPON", "NO_AUTOMATION"):
-    m = re.search(rf"^{name} = .*?(?=^\S)", src, re.S | re.M)
-    exec(m.group(0), ns)
-SPON, NO_AUTOMATION = ns["SPON"], ns["NO_AUTOMATION"]
+m = re.search(r"^SPON = .*?(?=^\S)", src, re.S | re.M)
+exec(m.group(0), ns)
+SPON = ns["SPON"]
+# 2026-12-03: account sites come from site_groups and are only set aside when include_account_sites is false
+# (was: always set aside, so Workday jobs were never scored)
+from site_groups import needs_account  # noqa: E402
+INCLUDE_ACCOUNT_SITES = bool(S.get("include_account_sites", True))
 EXCLUDE = rx(S["excluded_industries"])
 RELEVANT = rx(S["scan_title_keep"]) if S["scan_title_keep"] else None  # None: every title is relevant
 
@@ -55,7 +58,7 @@ def reason(title, desc, apply_url, location=""):
         return "listing refuses visa sponsorship or needs citizenship/clearance"
     if EXCLUDE.search(title + " " + desc[:2500]):
         return "excluded industry"
-    if apply_url and any(x in apply_url for x in NO_AUTOMATION):
+    if apply_url and not INCLUDE_ACCOUNT_SITES and needs_account(apply_url):
         return "account-only application site"
     return None
 

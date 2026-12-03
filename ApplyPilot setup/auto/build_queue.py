@@ -3,12 +3,14 @@
 
 Usage: python3 build_queue.py [N]        -> prints the top N (default 10) and writes the full queue.json
        python3 build_queue.py --links N  -> top N scored jobs that still need an apply link
-Ordered by fit score, then preferred titles, H-1B sponsor strength (only when need_sponsorship is on), and highest
+Ordered by site group (apply_order), then fit score, then preferred titles, H-1B sponsor strength (only when need_sponsorship is on), and highest
 posted pay; staffing firms, region and easy one-page forms (Greenhouse, Lever, Ashby, Workable...) only break ties.
 Dead postings (404 / "no longer accepting") are dropped here for free and remembered in dead.txt, so no agent opens them.
 Skips: already applied (DB) or already tried (tried.txt), excluded titles, levels, industries and companies,
 no-sponsorship or clearance listings (when you need sponsorship), pay under your minimum, no apply link, non-US roles
-(when us_only is on), and sites that need an account or that automation can't use.
+(when us_only is on), and (only when include_account_sites is false) sites that need an account first.
+Every job gets a site group (site_groups.py: Glassdoor-to-Workday, Workday, Glassdoor, LinkedIn, other sign-in sites,
+other) and the queue is worked group by group in the order set by apply_order in config/settings.json.
 """
 import json, re, sqlite3, subprocess, sys, collections, urllib.request, concurrent.futures as cf
 from pathlib import Path
@@ -20,6 +22,7 @@ from settings import SETTINGS as S, rx, words, resume_for
 
 from job_url import normalize as norm
 from us_only import non_us_location
+from site_groups import NEEDS_ACCOUNT, group_for, needs_account, order_rank, counts, LABELS
 tried = {l.strip() for l in (HERE / "tried.txt").read_text().splitlines() if l.strip()} if (HERE / "tried.txt").exists() else set()
 
 SPON = re.compile(r"(not|unable to|cannot|will not|won.t|no)\s+(be\s+)?(able to\s+)?(provide\s+|offer\s+|pursue\s+)?(visa\s+|employment\s+|immigration\s+)?sponsor|"
@@ -28,10 +31,11 @@ SPON = re.compile(r"(not|unable to|cannot|will not|won.t|no)\s+(be\s+)?(able to\
 NEED_SPONSORSHIP = bool(S["need_sponsorship"])
 EXCLUDE = rx(S["excluded_industries"])
 EXCLUDE_TITLE = rx(S["title_exclude"])
-# application sites that need an account first (applicant-tracking systems and the largest employers' own portals)
-NO_AUTOMATION = ("myworkday", "icims", "taleo", "avature", "successfactors", "oraclecloud", "adp.com", "ultipro", "dayforce",
-                 "paycomonline", "csod.com", "peopleadmin", "governmentjobs", "brassring", "smartrecruiters",
-                 "amazon.jobs", "careers.google", "google.com/about/careers", "careers.microsoft", "linkedin.com/signup")
+# 2026-12-03: the account-site list moved to site_groups.NEEDS_ACCOUNT (kept under the old name for older callers)
+NO_AUTOMATION = NEEDS_ACCOUNT
+# 2026-12-03: account sites (Workday...) stay in the queue by default, grouped, instead of always being dropped
+INCLUDE_ACCOUNT_SITES = bool(S.get("include_account_sites", True)) or "--include-account-sites" in sys.argv
+GROUP_RANK = order_rank(S.get("apply_order"))
 
 MIN_SCORE = int(next((a.split("=")[1] for a in sys.argv if a.startswith("--min=")), S["min_score"]))
 # one title pattern may qualify at its own score (settings: special_min_score)
@@ -209,7 +213,7 @@ for r in c.execute("SELECT * FROM jobs WHERE fit_score>=? AND applied_at IS NULL
     if NEED_SPONSORSHIP and SPON.search(desc): why["no sponsorship / clearance"] += 1; continue
     if SALARY_MIN and hi is not None and hi < SALARY_MIN: why[f"pay below ${SALARY_MIN:,}"] += 1; continue
     if not a or a == "None": why["no apply link"] += 1; continue
-    if "--include-account-sites" not in sys.argv and any(x in a for x in NO_AUTOMATION): why["account needed / not automatable"] += 1; continue
+    if not INCLUDE_ACCOUNT_SITES and needs_account(a): why["account needed (include_account_sites is off)"] += 1; continue
     company = d.resolve_company(r)[0]
     if EXCLUDED_COMPANIES.search(company): why["company excluded in settings"] += 1; continue
     dup = (company.lower(), re.sub(r"\W+", " ", title.lower()).strip())
@@ -217,6 +221,7 @@ for r in c.execute("SELECT * FROM jobs WHERE fit_score>=? AND applied_at IS NULL
     seen.update({k, dup})
     q.append({"score": r["fit_score"], "title": title, "company": company, "location": r["location"],
               "salary": r["salary"], "pay": hi or lo, "apply": a, "url": r["url"], "easy": any(x in a for x in EASY),
+              "source": r["site"], "group": group_for(r["site"], a), "needs_account": needs_account(a),
               "preferred": bool(PREFERRED.search(title)), "resume": resume_for(title)})
 
 # fetch each apply page once (in parallel, free): drop gone postings and pages whose own text refuses
@@ -253,11 +258,15 @@ for j in q:
         done[key] += 1
     kept.append(j)
 q = kept
+# 2026-12-03: work the queue site group by site group (apply_order); inside a group the order above is kept.
+# Sorted after the company cap so the cap still keeps each company's best-scoring jobs. Was: score order across all sites.
+q.sort(key=lambda j: GROUP_RANK[j["group"]])
 (HERE / "queue.json").write_text(json.dumps(q, indent=1))
 print("skipped:", dict(why))
 if NEED_SPONSORSHIP:
     print("h1b tiers:", dict(collections.Counter(j["h1b"] for j in q)))
+print("by site, in apply order:", ", ".join(f"{LABELS[g]} {n}" for g, n in sorted(counts(q).items(), key=lambda x: GROUP_RANK[x[0]])))
 print(f"TO APPLY: {len(q)}  ({sum(j['easy'] for j in q)} easy one-page forms)  showing top {min(SHOW, len(q))}")
 for i, j in enumerate(q[:SHOW], 1):
     pay = f"${j['pay']/1000:.0f}k" if j["pay"] else "pay n/a"
-    print(f"{i}. [{j['score']} {pay}{' easy' if j['easy'] else ''} h1b:{j['h1b']}] {j['title'][:55]} | {j['company']} | {(j['location'] or '')[:30]} | {j['apply']}")
+    print(f"{i}. [{j['group']} {j['score']} {pay}{' easy' if j['easy'] else ''} h1b:{j['h1b']}] {j['title'][:55]} | {j['company']} | {(j['location'] or '')[:30]} | {j['apply']}")

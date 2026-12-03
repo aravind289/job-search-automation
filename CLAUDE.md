@@ -25,6 +25,12 @@ Follow `.claude/commands/setup.md`. In short:
 6. Run `check_config.py` again until it passes, then show a short summary of what was saved.
 7. Ask before running `bash "ApplyPilot setup/setup.sh"`: it installs software and copies their settings into `~/.applypilot`.
 
+## Running
+
+- `python3 start.py` is the entry point for people: setup questions first, then a session menu.
+- `/apply` (`.claude/commands/apply.md`) applies through Claude in Chrome, site group by site group (`auto/site_groups.py`, order from `apply_order` in settings).
+- Scoring uses the person's free API keys, never Claude. Keep free, local checks ahead of anything that uses Claude.
+
 ## Rules
 
 - Never commit, print in full, or upload the files in `config/` (except the `*.example.*` templates), `resumes/` or `Applications/`. They are gitignored; keep them that way.

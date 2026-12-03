@@ -64,7 +64,7 @@ while true; do
   fi
 
   python3 "$A/exclude_lead.py" >> "$L" 2>&1   # never score Lead roles
-  # set aside jobs that can never be applied to (wrong title, no sponsorship, excluded industry, account-only site)
+  # set aside jobs that can never be applied to (wrong title, no sponsorship, excluded industry, account-only site when include_account_sites is off)
   [ -n "$REPO" ] && python3 "$REPO/auto/prefilter.py" >> "$L" 2>&1
 
   cycle=$((cycle + 1))
