@@ -100,6 +100,7 @@ See [Applying on Workday](#applying-on-workday) to let Claude sign in, create th
 3. **Open the next group as Chrome tabs.** Free. Opens up to `tabs_per_group` (default 10) jobs of the first group that has any. Apply yourself, or hand the open tabs to Claude. Each tab's resume is listed in the terminal.
 4. **Let Claude apply in Chrome.** Starts Claude Code with Chrome connected and runs `/apply`: five jobs at a time, group by group. Claude claims each job, fills it only from your config, uploads the matching resume, submits, and logs it. Uses your Claude plan.
 5. **Open the dashboard** at http://127.0.0.1:8765.
+6. **Workday dry run.** Claude signs in to and fills the queued Workday jobs, but stops on each Review page without submitting (`/apply workday dry-run`). See [Applying on Workday](#applying-on-workday).
 
 The same steps by hand:
 
@@ -337,7 +338,8 @@ See your usage in Claude under Settings > Usage.
 | Path | What it is |
 |---|---|
 | `start.py` | Start here: setup questions, then the session menu |
-| `.claude/commands/setup.md`, `apply.md` | Claude's `/setup` interview and `/apply` run |
+| `.claude/commands/setup.md`, `apply.md` | Claude's `/setup` interview and `/apply` run (`/apply workday dry-run` for Workday only, without submitting) |
+| `.claude/commands/workday-test.md` | `/workday-test <url>`: a dry-run test on one Workday job you pick ([guide](#test-on-one-workday-job-first)) |
 | `ApplyPilot setup/config/` | Your answers. Only the `*.example.*` templates are in git |
 | `ApplyPilot setup/setup_wizard.py` | The terminal version of the setup questions |
 | `ApplyPilot setup/auto/build_queue.py` | Every filter rule, site groups and the order |
