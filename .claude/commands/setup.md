@@ -24,6 +24,7 @@ Ask in plain language, one group per message, and number the questions so they c
 9. **Gender and voluntary EEO questions.** Gender (Male / Female / Non-binary / Decline), race/ethnicity, veteran status, disability. Default to "Decline to self-identify" unless they choose otherwise. Save gender in both `profile.json` (`eeo_voluntary.gender`) and `candidate_facts.json` (`answers.gender`).
 10. **Facts the agents may use.** From the base resume, draft 5-10 one-line highlights with real results (numbers exactly as written) and a skills list. Show them; keep only what they confirm. Ask for words or claims the agents must never use (a tool they haven't used, an old title).
 11. **Volume and email.** Daily application target, and the Gmail address they apply from.
+12. **Workday sign-in (optional).** Ask whether Claude may sign in to each company's Workday site, create the account when there isn't one, and read the verification email in a Gmail tab in their Chrome. Explain that every company's Workday account gets the same password, so it must be one they use nowhere else, and that Google / Microsoft / Okta sign-ins and CAPTCHAs are always left to them. On a yes, set `workday_signin.enabled` to true in `config/settings.json` and ask them to add `WORKDAY_PASSWORD=` to `config/env.txt` themselves (never in the chat). Suggest a dry run first (`/apply workday dry-run`).
 
 Then read all the answers back as one short list and ask: "Is everything here correct?" Fix anything they change.
 

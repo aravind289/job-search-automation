@@ -76,6 +76,17 @@ def preflight():
     return ok, has_claude
 
 
+def signin_note():
+    """What Claude will and won't do on sign-in pages, from workday_signin in config/settings.json."""
+    from settings import SETTINGS
+    if SETTINGS.get("workday_signin", {}).get("enabled"):
+        return ("Workday sign-in is on: Claude signs in to (or creates) each company's Workday account with your\n"
+                "profile email and WORKDAY_PASSWORD, and reads verification emails in a Gmail tab. It never signs in through\n"
+                "Google/Microsoft/Okta or solves CAPTCHAs; those tabs are left open for you, marked WAITING - needs you.")
+    return ("Claude never signs up, types passwords or solves CAPTCHAs: those tabs are left open for you, marked\n"
+            "WAITING - needs you. To let it sign in to Workday, turn on workday_signin in config/settings.json.")
+
+
 def session(has_claude):
     """Menu of what to run."""
     while True:
@@ -85,6 +96,7 @@ def session(has_claude):
               "  3. Open the next group of jobs as Chrome tabs (you apply, or let Claude take them)\n"
               "  4. Let Claude apply in Chrome (uses your Claude plan)\n"
               "  5. Open the dashboard\n"
+              "  6. Workday dry run: Claude signs in and fills Workday jobs but stops before Submit\n"
               "  q. Quit")
         c = input("Choose [2]: ").strip().lower() or "2"
         if c == "1":
@@ -97,11 +109,17 @@ def session(has_claude):
             if not has_claude:
                 print("Install Claude Code first: https://claude.com/claude-code")
                 continue
-            print("Keep Chrome open with the Claude in Chrome extension signed in. Claude never signs up, types passwords\n"
-                  "or solves CAPTCHAs: those tabs are left open for you, marked WAITING - needs you.")
+            print("Keep Chrome open with the Claude in Chrome extension signed in. " + signin_note())
             os.execvp("claude", ["claude", "--chrome", "/apply"])
         elif c == "5":
             run([sys.executable, "dashboard.py"])
+        elif c == "6":
+            if not has_claude:
+                print("Install Claude Code first: https://claude.com/claude-code")
+                continue
+            print("Claude fills Workday jobs and leaves each one on its review page, marked WAITING - needs you,\n"
+                  "for you to check and submit. " + signin_note())
+            os.execvp("claude", ["claude", "--chrome", "/apply workday dry-run"])
         elif c in ("q", "quit", "exit"):
             return
 

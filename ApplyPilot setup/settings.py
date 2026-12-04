@@ -42,6 +42,8 @@ DEFAULTS = {
     "include_account_sites": True,
     "apply_order": ["glassdoor_workday", "workday", "glassdoor", "linkedin", "other_signin", "other"],
     "tabs_per_group": 10,
+    # 2026-12-04: automatic Workday sign-in and account creation (auto/workday_login.py); off unless the person turns it on.
+    "workday_signin": {"enabled": False, "create_accounts": True, "email_codes_from_gmail": True},
 }
 
 

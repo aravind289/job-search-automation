@@ -113,6 +113,11 @@ def problems():
         out.append({"file": "config/env.txt", "field": None, "issue": "missing"})
     elif not re.search(r"^(GEMINI|GROQ|OPENROUTER)_API_KEY=\S+", env.read_text(), re.M):
         out.append({"file": "config/env.txt", "field": "API key", "issue": "needs at least one key (Gemini or Groq are free)"})
+    settings, _ = load(CONFIG / "settings.json")
+    if (settings or {}).get("workday_signin", {}).get("enabled") and env.exists() \
+            and not re.search(r"^WORKDAY_PASSWORD=\S+", env.read_text(), re.M):
+        out.append({"file": "config/env.txt", "field": "WORKDAY_PASSWORD",
+                    "issue": "automatic Workday sign-in is on but no password is set (or turn workday_signin off)"})
     return out
 
 

@@ -17,6 +17,7 @@ ApplyPilot setup/auto/ats_boards.json
 ApplyPilot setup/auto/glassdoor_bridge_seen.txt
 ApplyPilot setup/auto/h1b_tiers.json
 ApplyPilot setup/auto/claims/
+ApplyPilot setup/auto/workday_accounts.json
 ApplyPilot setup/auto/run_logs/
 **/application_control.sqlite3*
 

@@ -6,3 +6,4 @@ by following `.claude/commands/setup.md`. Never invent a value, never put API ke
 
 Never commit or share the person's files in `config/` (other than the `*.example.*` templates), `resumes/` or `Applications/`.
 When applying, follow `ApplyPilot setup/auto/apply_task_prompt.md` and `ApplyPilot setup/auto/APPLICATION_AGENT_COORDINATION.md`.
+Never create accounts or enter passwords on job sites, except Workday sign-in as that file describes when `workday_signin` is enabled in `config/settings.json`.

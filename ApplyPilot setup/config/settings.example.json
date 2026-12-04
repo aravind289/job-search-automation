@@ -79,6 +79,9 @@
   "_tabs_per_group": "How many tabs auto/open_tabs.py opens per site group at a time.",
   "tabs_per_group": 10,
 
+  "_workday_signin": "Off by default. When enabled, the apply agent signs in to each company's Workday site with your profile email and WORKDAY_PASSWORD from config/env.txt, creates the account if there isn't one (create_accounts), and reads the verification email in a Gmail tab in your Chrome (email_codes_from_gmail). It never signs in through Google, Microsoft, Okta or Auth0, and never solves CAPTCHAs. Use a password you don't use anywhere else.",
+  "workday_signin": {"enabled": false, "create_accounts": true, "email_codes_from_gmail": true},
+
   "_launchd_label": "Name of the macOS background job that runs the scan pipeline.",
   "launchd_label": "com.applypilot.pipeline"
 }

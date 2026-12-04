@@ -87,7 +87,9 @@ If your titles span different kinds of roles (say Product Manager and Business A
 
 The queue is worked one group at a time in that order, best jobs first inside each group. Change the order with `apply_order` in `config/settings.json`. Set `include_account_sites` to `false` to leave sign-in sites out entirely.
 
-Workday makes you sign in per company. Sign in once in the first tab of that company's group, and the rest reuse it. Neither the scripts nor Claude ever create accounts, type passwords or solve CAPTCHAs: those tabs stay open for you, marked `WAITING - needs you`.
+Workday makes you sign in per company. Sign in once in the first tab of that company's group, and the rest reuse it. By default neither the scripts nor Claude ever create accounts, type passwords or solve CAPTCHAs: those tabs stay open for you, marked `WAITING - needs you`.
+
+See [Applying on Workday](#applying-on-workday) to let Claude sign in, create the accounts and read the verification emails for you.
 
 ## Running a session
 
@@ -144,6 +146,158 @@ Then open **http://127.0.0.1:8765** in Chrome. Leave the terminal window open wh
 
 The menu and **Run / Stop** buttons at the top start or stop an ApplyPilot run: find new jobs, score them, or both (the drafting options make the unchecked drafts above). **Apply now** only adds a request to the queue: the dashboard never applies or fills forms itself, and it never starts Claude. An agent session (`/apply`) picks the request up.
 
+## Applying on Workday
+
+Workday is the site most big employers use for applications, and the hardest one to automate:
+
+- **An account per company.** Each company's Workday site (for example `acme.wd5.myworkdayjobs.com`) has its own accounts, so you need one account for every company you apply to.
+- **Email verification.** Many companies email you a code or a link when you create the account, and you can't continue until you've entered it.
+- **Long forms.** Five or six pages (My Information, My Experience, Application Questions, Voluntary Disclosures, Self Identify, Review) and many screening questions.
+- **Resume parsing.** Workday reads your resume to pre-fill your work history, and often gets employers, dates or schools wrong.
+
+There are two ways to handle it:
+
+| | You sign in (default) | Claude signs in (optional) |
+|---|---|---|
+| Sign-in page | Claude stops, records `WAITING - needs you [signup]` and leaves the tab open | Claude signs in, or creates the account |
+| Email verification | You | Claude reads the code from your Gmail in Chrome |
+| Filling and submitting | Claude, once you're signed in to that company | Claude |
+| Your password | Never seen by Claude | Read by Claude from `config/env.txt` to type it |
+
+### 1. One-time setup (Claude signs in)
+
+1. **Finish the main setup** (`python3 start.py`) so `check_config.py` passes.
+2. **Pick a job-site password** you don't use anywhere else. Every company's Workday account gets this same password, and Claude reads it to type it in, so it must not be the password for your email, bank or anything else. Write it down somewhere safe.
+3. **Add it to `ApplyPilot setup/config/env.txt`** yourself, on its own line (never in a chat):
+   ```
+   WORKDAY_PASSWORD=your-job-site-password
+   ```
+4. **Turn it on** in `ApplyPilot setup/config/settings.json`:
+   ```json
+   "workday_signin": {"enabled": true, "create_accounts": true, "email_codes_from_gmail": true}
+   ```
+   | Option | What it does |
+   |---|---|
+   | `enabled` | Master switch. `false` = Claude never signs in anywhere |
+   | `create_accounts` | Create an account when the company has none for your email. `false` = sign in only; new companies become `WAITING` |
+   | `email_codes_from_gmail` | Read verification emails in Gmail. `false` = a verification step becomes `WAITING` |
+5. **Gmail.** Workday sends verification emails to the email in `config/profile.json` (`personal.email`). In the Chrome that Claude uses, sign in to that Gmail account. If it isn't a Gmail address, set `email_codes_from_gmail` to `false`.
+6. **Chrome.** Install the Claude in Chrome extension (https://claude.ai/chrome), sign in with your Claude account, and keep Chrome open.
+7. **Check it:**
+   ```bash
+   python3 "ApplyPilot setup/check_config.py"                 # must pass; it flags a missing WORKDAY_PASSWORD
+   python3 "ApplyPilot setup/auto/workday_login.py" status    # "enabled": true, "password_set": true (never prints it)
+   ```
+
+### 2. Run it
+
+Build the queue first (`python3 start.py`, option 2, or `python3 "ApplyPilot setup/auto/build_queue.py" 15`). It prints how many jobs are in `glassdoor_workday` and `workday`.
+
+| What | How |
+|---|---|
+| **Dry run (start here)**: Workday jobs only, filled but not submitted | `python3 start.py`, option 6, or `claude --chrome "/apply workday dry-run"` |
+| Workday jobs only, submitted | `claude --chrome "/apply workday"` |
+| Every site group, Workday first | `python3 start.py`, option 4, or `claude --chrome /apply` |
+
+Do the dry run on two or three jobs first. Each one stays open on Workday's Review page: read every field, fix anything wrong, and click Submit yourself. When the dry runs look right, run it without `dry-run`.
+
+### 3. What happens on each Workday job
+
+1. **Pick and claim.** `agent_brief.py` gives five jobs at a time (`--groups glassdoor_workday,workday` with `workday`), and `apply_control.py claim` makes sure no other agent takes the same job.
+2. **Open and check.** Claude opens the apply link in a new tab and skips jobs whose posting rules you out (closed, no sponsorship, clearance, pay under your minimum, outside the US).
+3. **Apply.** It clicks Apply, then "Apply Manually" (it uses "Autofill with Resume" only when that's the only choice).
+4. **The sign-in page.** `workday_login.py page <url>` says what kind it is:
+   | Page | What Claude does |
+   |---|---|
+   | Google, Microsoft, Okta or Auth0 (`sso`), or only "Sign in with Google / Microsoft / LinkedIn" buttons | Never signs in. Records `WAITING - needs you [sso_required]` |
+   | The company's own Workday sign-in (`workday`) | Continues to step 5 |
+   | Anything else | Treats it as a blocker: `WAITING - needs you` |
+5. **Sign in or create the account.** `workday_login.py login <apply url>` gives the email (from `profile.json`), the password (from `env.txt`) and whether an account was already made for this company. Claude:
+   - **Tries to sign in first.** If that works, the company is marked `signed_in`.
+   - **No account, and `create_accounts` is on:** clicks Create Account, enters the email and the password twice, ticks only the box needed to create an account (privacy or account terms), and submits. The company is marked `created`.
+   - **Never** uses "Forgot password", resets a password, or types the password anywhere but this company's Workday page.
+6. **Email verification**, if asked. See [section 4](#4-email-verification-from-gmail).
+7. **Fill the form,** page by page, clicking Save and Continue:
+   | Workday page | Filled from |
+   |---|---|
+   | Resume upload | The job's resume from the queue (`resumes` in `settings.json`), uploaded first; Claude waits for Workday to read it |
+   | My Information | `profile.json` → `personal` (name, address, phone, email); "How did you hear" from `answers.how_heard`; "Previously worked here" from `answers.previously_employed_here` |
+   | My Experience | Checked against your resume and `candidate_facts.json`: wrong employers, titles, dates and schools are corrected, invented entries deleted. Skills from `skills`, websites from `linkedin_url` |
+   | Application Questions | `candidate_facts.json` → `answers` (work authorization, sponsorship, salary, notice, relocation, clearance, 18+, non-compete...). A question they don't cover becomes `WAITING - needs you` with the question; Claude never guesses |
+   | Voluntary Disclosures / Self Identify | `profile.json` → `eeo_voluntary` (gender, race, veteran, disability) |
+8. **Review and submit.** On the Review page Claude checks every field against `profile.json` and `candidate_facts.json`, then clicks Submit and waits for the confirmation. In a dry run it stops here instead.
+9. **Record.** `record.sh` logs the outcome in `Applications/applications_log.csv`. On a submission it also marks the job applied and saves a copy of the resume used.
+10. **Next job.** Claude stays signed in to that company in the browser, so its other jobs skip steps 4-6. Claude then moves to the next job.
+
+### 4. Email verification from Gmail
+
+When a Workday site shows a code box, or says "check your email to verify your account":
+
+1. Claude leaves the Workday tab as it is: no reloading, and no Resend yet.
+2. `workday_login.py gmail "<company>"` gives a Gmail search link for the account in `profile.json`, covering the last hour of Workday emails or emails naming the company. Claude opens it in a new tab.
+3. Claude opens only the newest matching email, the one that arrived after it created the account or asked for the code.
+4. `workday_login.py code` pulls out the code (like `482913` or `K7Q2M9`) or the verify/activate link from the email's text. If it finds neither, Claude reads the email itself.
+5. **Code:** typed into Workday's code box. **Link:** opened in the Gmail tab, which verifies the account; then Claude signs in again in the Workday tab if asked.
+6. The Gmail tab is closed.
+7. **No email yet:** Claude refreshes every 30 seconds for about 2 minutes and checks Spam once. It then presses Resend once and waits again. Still nothing: `WAITING - needs you [login_issue] no verification email`.
+
+Codes expire after about 10 minutes, and a resent code replaces the old one, so Claude always uses the newest email. It never opens, replies to, sends, deletes, archives or labels any other email, and never copies email contents into the logs.
+
+You can check the extractor yourself:
+
+```bash
+echo "Your verification code is 482913" | python3 "ApplyPilot setup/auto/workday_login.py" code
+# {"code": "482913", "link": ""}
+```
+
+### 5. Outcomes and what to do
+
+| Logged as | Meaning | What you do |
+|---|---|---|
+| `submitted` | Applied and confirmed | Nothing |
+| `WAITING - needs you [dry-run] ready to submit` | Dry run: filled, stopped on Review | Check the open tab, fix anything, click Submit |
+| `WAITING - needs you [sso_required]` | The company only offers Google / Microsoft / Okta sign-in | Sign in yourself in the open tab and finish |
+| `WAITING - needs you [login_issue] <reason>` | Sign-in, account creation or verification failed | See [Troubleshooting](#7-troubleshooting) and finish in the open tab |
+| `WAITING - needs you [signup]` | Automatic sign-in is off, or another site that needs an account | Sign in or create the account, then finish |
+| `WAITING - needs you <question>` | A question your config doesn't answer | Answer it in the tab. Add the answer to `candidate_facts.json` → `answers` so next time it's automatic |
+| `skipped <reason>` | The posting rules you out or is closed | Nothing |
+
+`WAITING` tabs stay open for 24 hours. A `WAITING` job isn't picked up again automatically, because the claim and the history block it to prevent duplicate applications. Finish it yourself in its tab; once you've submitted it, log it:
+
+```bash
+RESUME_FILE="ApplyPilot setup/resumes/<file you uploaded>.pdf" "ApplyPilot setup/auto/record.sh" "<apply url>" submitted "<company>" "<title>" "finished by hand"
+```
+
+### 6. Commands and files
+
+| Command | What it does |
+|---|---|
+| `workday_login.py status` | Is it on, is a password set, how many company accounts are known |
+| `workday_login.py page <url>` | `sso`, `workday` or `other` |
+| `workday_login.py login <apply url>` | Email, password and account status for that company (Claude uses this; it prints the password) |
+| `workday_login.py mark <apply url> created\|signed_in\|failed [note]` | Records what happened at that company |
+| `workday_login.py gmail "<company>"` | Gmail search link for the verification email |
+| `workday_login.py code` | Reads an email's text and prints the code and/or link |
+
+`ApplyPilot setup/auto/workday_accounts.json` (gitignored) lists every company site where an account was created or used, with the date and last result. Delete a company's entry to make Claude treat it as new.
+
+### 7. Troubleshooting
+
+- **"An account with this email already exists" but sign-in fails.** You made that account earlier with another password. In the open tab, use "Forgot password" yourself and set it to your `WORKDAY_PASSWORD`; future jobs at that company will then sign in automatically.
+- **No verification email arrives.** Check that `personal.email` in `profile.json` is the Gmail you're signed in to in Chrome, and look in Spam. Some companies' emails take several minutes: finish those yourself.
+- **The code is rejected.** It was probably an older code. Press Resend in the tab and use the newest email.
+- **A CAPTCHA appears.** Claude never solves them. Solve it in the open tab and finish.
+- **Claude in Chrome won't type the password.** The extension can decline to enter passwords or create accounts. Those jobs end up as `[login_issue]`; sign in yourself and finish. After you've signed in to a company, Claude can fill its other jobs.
+- **Wrong work history on My Experience.** Workday's resume parsing is unreliable. Claude corrects it, but check it in the dry runs. A resume with plain section headings and no tables or columns parses best (see the ATS check in setup).
+- **A screening question keeps stopping it.** Add the answer to `answers` in `candidate_facts.json` (only if it's true for every job), then re-run `check_config.py`.
+- **Turn it off.** Set `"enabled": false` under `workday_signin`, or remove `WORKDAY_PASSWORD` from `env.txt`.
+
+### Before you turn it on
+
+- The password passes through Claude's session when it's typed. That's why it must be one you use nowhere else.
+- Claude reads one email per verification in your Gmail tab, and nothing else.
+- Some companies' terms don't allow automated sign-ups or applications. You're responsible for what's submitted and for following each site's terms.
+
 ## Token usage
 
 Most of the work is free, and only two things use your Claude plan.
@@ -178,6 +332,7 @@ See your usage in Claude under Settings > Usage.
 | `ApplyPilot setup/auto/site_groups.py`, `open_tabs.py` | Site grouping; opening a group as tabs |
 | `ApplyPilot setup/auto/glassdoor_bridge.py` | Daily: Glassdoor listings matched to the company's own Ashby / Greenhouse / Lever / Workable posting |
 | `ApplyPilot setup/auto/apply_task_prompt.md` | The rulebook an agent follows when applying |
+| `ApplyPilot setup/auto/workday_login.py` | Optional Workday sign-in: sign-in page type, login, accounts per company, Gmail verification codes ([guide](#applying-on-workday)) |
 | `ApplyPilot setup/auto/record.sh`, `apply_control.py` | Logging each outcome; claims so two agents never take the same job |
 | `ApplyPilot setup/resume_tools/` | ATS check, job-description sampler, fact checker, PDF maker |
 | `ApplyPilot setup/tracker/` | Reads application emails for statuses and recruiter leads |

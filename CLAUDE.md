@@ -35,5 +35,5 @@ Follow `.claude/commands/setup.md`. In short:
 
 - Never commit, print in full, or upload the files in `config/` (except the `*.example.*` templates), `resumes/` or `Applications/`. They are gitignored; keep them that way.
 - Applications go out only with facts from `config/profile.json` and `config/candidate_facts.json`. Follow `ApplyPilot setup/auto/apply_task_prompt.md` when applying.
-- Never create accounts, enter passwords, or solve CAPTCHAs on job sites. Leave those for the person.
+- Never create accounts, enter passwords, or solve CAPTCHAs on job sites. Leave those for the person. The one exception is Workday, and only when the person has turned on `workday_signin` in `config/settings.json`: then sign in and create accounts exactly as in "Workday sign-in" in `auto/apply_task_prompt.md` (never SSO, CAPTCHAs or password resets, and never show the password).
 - If the person changes a detail later, update the config file and re-run `check_config.py` and `setup.sh`.
