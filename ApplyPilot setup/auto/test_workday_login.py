@@ -106,5 +106,25 @@ class Accounts(unittest.TestCase):
                 wl.login(WD, path=self.path, env=self.env)
 
 
+class WorkdayCheck(unittest.TestCase):
+    """check_config.py --workday: no searches or scoring key needed, but sign-in on and a password set."""
+    def test_workday_scope(self):
+        import check_config
+        with tempfile.TemporaryDirectory() as d:
+            cfg = Path(d)
+            (cfg / "settings.json").write_text('{"workday_signin": {"enabled": false}}')
+            (cfg / "env.txt").write_text("GEMINI_API_KEY=\n")
+            with mock.patch.object(check_config, "CONFIG", cfg):
+                full = {(p["file"], p["field"]) for p in check_config.problems()}
+                wd = {(p["file"], p["field"]) for p in check_config.problems(workday=True)}
+        self.assertIn(("config/searches.yaml", None), full)
+        self.assertIn(("config/env.txt", "API key"), full)
+        self.assertNotIn(("config/searches.yaml", None), wd)
+        self.assertNotIn(("config/env.txt", "API key"), wd)
+        self.assertIn(("config/settings.json", "workday_signin.enabled"), wd)
+        self.assertIn(("config/env.txt", "WORKDAY_PASSWORD"), wd)
+        self.assertNotIn(("config/env.txt", "WORKDAY_PASSWORD"), full)  # sign-in is off, so no password needed
+
+
 if __name__ == "__main__":
     unittest.main()

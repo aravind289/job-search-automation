@@ -195,11 +195,23 @@ Build the queue first (`python3 start.py`, option 2, or `python3 "ApplyPilot set
 
 | What | How |
 |---|---|
-| **Dry run (start here)**: Workday jobs only, filled but not submitted | `python3 start.py`, option 6, or `claude --chrome "/apply workday dry-run"` |
+| **Test on one job you pick**: no scan or queue needed, filled but not submitted | `claude --chrome "/workday-test <workday job url>"` (see below) |
+| **Dry run**: Workday jobs from the queue, filled but not submitted | `python3 start.py`, option 6, or `claude --chrome "/apply workday dry-run"` |
 | Workday jobs only, submitted | `claude --chrome "/apply workday"` |
 | Every site group, Workday first | `python3 start.py`, option 4, or `claude --chrome /apply` |
 
-Do the dry run on two or three jobs first. Each one stays open on Workday's Review page: read every field, fix anything wrong, and click Submit yourself. When the dry runs look right, run it without `dry-run`.
+#### Test on one Workday job first
+
+`/workday-test` runs the whole Workday flow on one real job you choose, without a scan, an AI key or a queue:
+
+1. Pick a Workday job you'd genuinely apply to (a link like `https://<company>.wd5.myworkdayjobs.com/...`). If you have no account at that company, a real one gets created.
+2. Sign in to Gmail in Chrome with the email you'll apply with, and keep the Claude in Chrome extension on.
+3. Run `claude --chrome "/workday-test <the job link>"`.
+4. Claude asks only for what a Workday application needs: your resume, contact details and Gmail, work authorization, experience, and the usual answers. It then asks you to add `WORKDAY_PASSWORD` to `config/env.txt` yourself. `python3 "ApplyPilot setup/check_config.py" --workday` checks it's all there.
+5. It signs in or creates the account, reads the verification code from Gmail, uploads your resume, fills each page, and stops on the Review page without submitting.
+6. It reports every stage as worked, needed a fix, or failed: sign-in, the Gmail code, each form page, and the fields Workday parsed wrong. It also lists questions your config didn't answer, with suggested answers. Check the tab and submit it yourself if it's right.
+
+Then do the queue dry run on two or three jobs. Each one stays open on Workday's Review page: read every field, fix anything wrong, and click Submit yourself. When the dry runs look right, run it without `dry-run`.
 
 ### 3. What happens on each Workday job
 

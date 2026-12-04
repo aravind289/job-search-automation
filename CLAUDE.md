@@ -29,6 +29,7 @@ Follow `.claude/commands/setup.md`. In short:
 
 - `python3 start.py` is the entry point for people: setup questions first, then a session menu.
 - `/apply` (`.claude/commands/apply.md`) applies through Claude in Chrome, site group by site group (`auto/site_groups.py`, order from `apply_order` in settings).
+- `/workday-test <url>` (`.claude/commands/workday-test.md`) is a dry-run test on one Workday job the person picks. It only needs `check_config.py --workday` to pass (no searches or scoring key).
 - Scoring uses the person's free API keys, never Claude. Keep free, local checks ahead of anything that uses Claude.
 
 ## Rules

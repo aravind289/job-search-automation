@@ -3,6 +3,8 @@
 
   python3 check_config.py          -> human-readable list; exit 0 when ready, 1 when something is missing
   python3 check_config.py --json   -> the same as JSON (for Claude's /setup interview)
+  python3 check_config.py --workday -> only what a single Workday test application needs (/workday-test):
+                                      no job searches or scoring key, but automatic sign-in on and a password set
 """
 import json
 import re
@@ -52,7 +54,7 @@ def load(path):
         return None, f"not valid JSON (line {e.lineno}: {e.msg})"
 
 
-def problems():
+def problems(workday=False):
     out = []
     for name, fields in PERSONAL.items():
         real, err = load(CONFIG / f"{name}.json")
@@ -94,7 +96,9 @@ def problems():
                     out.append({"file": "config/settings.json", "field": "resumes.variants",
                                 "issue": f"variant not found (remove it or add the file): {v['file']}"})
     searches = CONFIG / "searches.yaml"
-    if not searches.exists():
+    if workday:
+        pass  # a single Workday test doesn't search or score
+    elif not searches.exists():
         out.append({"file": "config/searches.yaml", "field": None, "issue": "missing"})
     else:
         text = searches.read_text()
@@ -111,10 +115,14 @@ def problems():
     env = CONFIG / "env.txt"
     if not env.exists():
         out.append({"file": "config/env.txt", "field": None, "issue": "missing"})
+    elif workday:
+        pass
     elif not re.search(r"^(GEMINI|GROQ|OPENROUTER)_API_KEY=\S+", env.read_text(), re.M):
         out.append({"file": "config/env.txt", "field": "API key", "issue": "needs at least one key (Gemini or Groq are free)"})
     settings, _ = load(CONFIG / "settings.json")
-    if (settings or {}).get("workday_signin", {}).get("enabled") and env.exists() \
+    if workday and settings is not None and not settings.get("workday_signin", {}).get("enabled"):
+        out.append({"file": "config/settings.json", "field": "workday_signin.enabled", "issue": "set to true to test Workday sign-in"})
+    if (workday or (settings or {}).get("workday_signin", {}).get("enabled")) and env.exists() \
             and not re.search(r"^WORKDAY_PASSWORD=\S+", env.read_text(), re.M):
         out.append({"file": "config/env.txt", "field": "WORKDAY_PASSWORD",
                     "issue": "automatic Workday sign-in is on but no password is set (or turn workday_signin off)"})
@@ -122,11 +130,11 @@ def problems():
 
 
 if __name__ == "__main__":
-    found = problems()
+    found = problems(workday="--workday" in sys.argv)
     if "--json" in sys.argv:
         print(json.dumps({"ready": not found, "problems": found}, indent=1))
     elif not found:
-        print("Config is complete. Next: bash setup.sh")
+        print("Ready for a Workday test: /workday-test <job url>" if "--workday" in sys.argv else "Config is complete. Next: bash setup.sh")
     else:
         print(f"Setup is not finished ({len(found)} item{'s' if len(found) != 1 else ''}):")
         for p in found:
