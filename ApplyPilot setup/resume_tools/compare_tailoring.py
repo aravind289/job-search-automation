@@ -63,7 +63,9 @@ def run_once(method, prompt, model, budget):
         else:
             cmd += ["--tools", "", "--disable-slash-commands", "--append-system-prompt", KIT_RULES]
         start = time.time()
-        p = subprocess.run(cmd + [METHODS[method]["prefix"] + prompt], cwd=d, capture_output=True, text=True, timeout=900)
+        # prompt on stdin: --allowedTools takes several values and would swallow a trailing prompt argument
+        p = subprocess.run(cmd, input=METHODS[method]["prefix"] + prompt, cwd=d, capture_output=True, text=True,
+                           timeout=900)
         took = time.time() - start
     try:
         out = json.loads(p.stdout)
