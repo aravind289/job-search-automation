@@ -51,6 +51,19 @@ It reads everything back and asks you to confirm. Nothing is guessed. Then it as
 
 If your titles span different kinds of roles (say Product Manager and Business Analyst), Claude recommends a tailored version for each: same employers, titles, dates and numbers, but a headline, summary and bullet order aimed at that role, matched to terms from real job posts. `resume_tools/check_facts.py` confirms nothing was added that isn't in your base resume, and you approve each one. Each version is mapped to a title pattern in `config/settings.json` (`resumes.variants`), so a "Product Owner" job automatically gets the Product Owner resume. If all your titles are one kind of role, one well-fixed resume is the better choice.
 
+### Resume skill (optional): job-application-optimizer
+
+`.claude/skills/job-application-optimizer/` is a third-party Claude skill (from [onewave-ai/claude-skills](https://github.com/onewave-ai/claude-skills), MIT; same files as `npx skills add https://github.com/onewave-ai/claude-skills --skill job-application-optimizer`). In Claude Code it's used when you ask to "optimize my resume for this job posting", write a cover letter, or prepare for an interview. It's plain instructions and templates with no scripts. Its template suggests adding achievements "if true", so always run `resume_tools/check_facts.py` on what it writes.
+
+To see whether it does better than the kit's own tailoring rules on your resume, compare them on a real job post:
+
+```bash
+pbpaste > /tmp/job.txt     # copy the job description first
+python3 "ApplyPilot setup/resume_tools/compare_tailoring.py" --jd /tmp/job.txt --model sonnet --runs 3
+```
+
+Each run is a fresh `claude -p` in an empty folder, alternating the two methods. You get a table of input, cached and output tokens, the cost Claude Code reports (the API-equivalent price; on a subscription it's plan usage, not a bill), time, the ATS score against that job post, the share of the post's keywords in the resume, and numbers or names the tailored resume added that aren't in your base resume. Every tailored resume and the report are saved in `resumes/comparisons/<time>/` (gitignored). It uses your Claude plan: on Sonnet, expect a few cents of API-equivalent usage per run.
+
 ## How it works
 
 ```
@@ -348,7 +361,8 @@ See your usage in Claude under Settings > Usage.
 | `ApplyPilot setup/auto/apply_task_prompt.md` | The rulebook an agent follows when applying |
 | `ApplyPilot setup/auto/workday_login.py` | Optional Workday sign-in: sign-in page type, login, accounts per company, Gmail verification codes ([guide](#applying-on-workday)) |
 | `ApplyPilot setup/auto/record.sh`, `apply_control.py` | Logging each outcome; claims so two agents never take the same job |
-| `ApplyPilot setup/resume_tools/` | ATS check, job-description sampler, fact checker, PDF maker |
+| `ApplyPilot setup/resume_tools/` | ATS check, job-description sampler, fact checker, PDF maker, tailoring comparison (`compare_tailoring.py`) |
+| `.claude/skills/job-application-optimizer/` | Optional third-party resume / cover letter / interview skill ([details](#resume-skill-optional-job-application-optimizer)) |
 | `ApplyPilot setup/tracker/` | Reads application emails for statuses and recruiter leads |
 | `ApplyPilot setup/dashboard.py` | Local dashboard (http://127.0.0.1:8765) |
 | `ApplyPilot setup/local-patches/` | Optional: continuous scanning and model rotation (see its README) |

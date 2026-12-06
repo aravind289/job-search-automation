@@ -22,6 +22,17 @@ TERMS = ["roadmap", "backlog", "user stories", "acceptance criteria", "stakehold
          "user research", "prioritiz", "go-to-market", "cross-functional", "product strategy", "analytics", "figma",
          "data-driven", "process improvement", "root cause", "documentation", "compliance", "machine learning", "ai",
          "payments", "security", "cloud", "aws", "azure", "salesforce", "workflow", "release", "launch", "okr"]
+# 2026-12-06: engineering terms. ats_check.py counts these only against a real job post (--jd), so a product
+# resume checked without one is scored exactly as before.
+TECH_TERMS = ["java", "spring", "kotlin", "golang", "c++", "c#", ".net", "javascript", "typescript", "node", "react",
+              "angular", "fastapi", "django", "flask", "rest", "graphql", "grpc", "microservice", "distributed system",
+              "event-driven", "kafka", "rabbitmq", "message queue", "streaming", "kubernetes", "docker", "container",
+              "terraform", "infrastructure as code", "ci/cd", "jenkins", "github actions", "gcp", "serverless",
+              "postgres", "mysql", "mongodb", "oracle", "redis", "nosql", "database", "data pipeline", "etl", "spark",
+              "scalab", "high availability", "fault toleran", "reliability", "latency", "performance", "observability",
+              "monitoring", "load test", "unit test", "integration test", "test automation", "code review", "design pattern",
+              "system design", "architecture", "object-oriented", "linux", "on-call", "incident", "mentor", "llm", "rag",
+              "langchain", "pytorch", "tensorflow", "full stack", "backend", "frontend", "saas platform", "multi-tenant"]
 
 
 def descriptions(pattern, n):

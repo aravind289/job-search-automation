@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from sample_jds import TERMS  # noqa: E402
+from sample_jds import TECH_TERMS, TERMS  # noqa: E402
 
 SECTIONS = {
     "summary": r"summary|profile|about me",
@@ -86,7 +86,7 @@ def check(text, roles=(), jds=()):
     terms = TERMS
     if jds:
         jd = " ".join(jds).lower()
-        terms = [t for t in TERMS if has(jd, t)]
+        terms = [t for t in dict.fromkeys(TERMS + TECH_TERMS) if has(jd, t)]
     hits = [t for t in terms if has(low, t)]
     share = len(hits) / len(terms) if terms else 1
     add("Job-post keywords", min(15, round(share * (15 if jds else 30))), 15,

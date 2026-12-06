@@ -1,0 +1,2 @@
+From https://github.com/onewave-ai/claude-skills (commit 57e9c62bc97c0e941c79811f2a460bcb109bfa72), MIT license (see LICENSE).
+Same files as: npx skills add https://github.com/onewave-ai/claude-skills --skill job-application-optimizer
