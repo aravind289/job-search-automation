@@ -154,6 +154,9 @@ def new_rows(found, known, stamp, fetch_posting=posting_for):
 def insert(db, rows):
     """Add rows to the jobs table, never replacing an existing job."""
     with sqlite3.connect(db, timeout=60) as c:
+        # 2026-12-06: the company column only exists once the patched jobspy scan has run; add it the same way
+        if "company" not in {r[1] for r in c.execute("PRAGMA table_info(jobs)")}:
+            c.execute("ALTER TABLE jobs ADD COLUMN company TEXT")
         c.executemany(f"INSERT OR IGNORE INTO jobs ({COLUMNS}) VALUES ({','.join('?' * 12)})", rows)
 
 

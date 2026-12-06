@@ -1,0 +1,8 @@
+{
+  "_readme": "Copy to companies.json (gitignored) and list the companies whose career sites you want checked at every scan. url can be the careers page on their own site or their job board (Greenhouse, Lever, Ashby, Workable, SmartRecruiters or Workday); auto/watchlist.py finds the board. Add one from chat with /watchlist add <url>.",
+  "companies": [
+    {"name": "Stripe", "url": "https://stripe.com/jobs"},
+    {"name": "Ramp", "url": "https://jobs.ashbyhq.com/ramp"},
+    {"name": "Workday", "url": "https://workday.wd5.myworkdayjobs.com/en-US/Workday"}
+  ]
+}

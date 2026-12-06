@@ -44,6 +44,13 @@ DEFAULTS = {
     "tabs_per_group": 10,
     # 2026-12-04: automatic Workday sign-in and account creation (auto/workday_login.py); off unless the person turns it on.
     "workday_signin": {"enabled": False, "create_accounts": True, "email_codes_from_gmail": True},
+    # 2026-12-06: up to three role sets in priority order (auto/role_sets.py). Empty: one title list as before.
+    "role_sets": [],
+    "role_set_weights": [3, 2, 1],
+    # 2026-12-06: scores in this band are applied to only with a resume tailored to the job (auto/tailor_queue.py)
+    "tailor_score_band": [6, 6],
+    "tailor_daily": 30,
+    "scan_times": ["07:00", "16:00"],
 }
 
 
@@ -76,6 +83,18 @@ def _merge(base, over):
 
 
 SETTINGS = _merge(DEFAULTS, load("settings"))
+ROLE_SETS = sorted((r for r in SETTINGS["role_sets"] if r.get("title_pattern")), key=lambda r: r.get("priority", 99))
+# with role sets and no scan_title_keep, every role set's titles are kept for scoring
+if ROLE_SETS and not SETTINGS["scan_title_keep"]:
+    SETTINGS["scan_title_keep"] = "|".join(f"(?:{r['title_pattern']})" for r in ROLE_SETS)
+
+
+def role_set_rank(title):
+    """0 for the highest-priority role set whose title_pattern matches the title, 1 for the next..., len(ROLE_SETS) for none."""
+    for i, r in enumerate(ROLE_SETS):
+        if re.search(r["title_pattern"], title or "", re.I):
+            return i
+    return len(ROLE_SETS)
 
 
 def profile():
@@ -100,7 +119,11 @@ def words(names):
 def resume_for(title):
     """Absolute path of the resume to send for a job title: the first variant whose pattern matches, else the default."""
     r = SETTINGS["resumes"]
-    for v in r.get("variants", []):
+    rank = role_set_rank(title)
+    variants = list(r.get("variants", []))
+    if rank < len(ROLE_SETS) and ROLE_SETS[rank].get("resume"):  # a role set's own resume, after explicit variants
+        variants.append({"file": ROLE_SETS[rank]["resume"], "title_pattern": "."})
+    for v in variants:
         if v.get("title_pattern") and re.search(v["title_pattern"], title or "", re.I):
             f = ROOT / v["file"]
             if f.exists():

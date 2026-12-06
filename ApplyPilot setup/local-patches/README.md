@@ -5,6 +5,7 @@ Modified copies of ApplyPilot files. Editing these copies changes nothing: insta
 | Copy | Live file |
 |---|---|
 | `pipeline.sh` | `~/.applypilot/pipeline.sh` (launchd job named by `launchd_label` in `config/settings.json`) |
+| `scan.sh` | `~/.applypilot/scan.sh` (launchd job `<launchd_label>.scan`, at `scan_times`; watchlist, then the job boards) |
 | `scorer.py` | `~/.applypilot-venv/lib/python3.11/site-packages/applypilot/scoring/scorer.py` |
 | `us_only.py` | `~/.applypilot-venv/lib/python3.11/site-packages/applypilot/us_only.py` (copy of `auto/us_only.py`; keep identical) |
 | `jobspy.py`, `workday.py`, `smartextract.py` | `.../applypilot/discovery/` (each `_location_ok` now rejects non-US places first, remote or not) |
@@ -20,5 +21,7 @@ Scoring rotates through several free Gemini and Groq models (`GEMINI_MODELS`, `G
 Your filters reach the patches through `~/.applypilot/settings.py` and `~/.applypilot/config/settings.json`, which `setup.sh` copies from this repository. Re-run `setup.sh` after changing `config/settings.json`. With `us_only` on, discovery, the scorer's pre-filter, `auto/prefilter.py` and `auto/build_queue.py` all use `us_only.non_us_location`.
 
 Back up each live file before installing a patch over it.
+
+`auto/install_schedule.py` installs `pipeline.sh`, `scan.sh`, `scorer.py` and `us_only.py` and both launchd jobs for you (`--print` to preview, `--uninstall` to remove). With the schedule installed (`~/.applypilot/scan_times` exists), `pipeline.sh` no longer searches every 3 hours; it scores (watchlist and priority-1 role set first), runs `auto/tailor_queue.py` and queues.
 
 After changing `pipeline.sh`, restart the job: `launchctl kickstart -k gui/$(id -u)/<your launchd_label>`

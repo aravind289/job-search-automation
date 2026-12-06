@@ -67,11 +67,15 @@ Each run is a fresh `claude -p` in an empty folder, alternating the two methods.
 ## How it works
 
 ```
- 1. Find        ApplyPilot scans LinkedIn, Indeed and Glassdoor for your titles and locations
+ 0. Schedule   twice a day (scan_times, default 07:00 and 16:00): your watchlist companies first, then the boards
+ 1. Find        ApplyPilot scans LinkedIn, Indeed and Glassdoor for your titles and locations (role sets, round robin)
+ 1a. Watchlist  the career sites of companies you picked (Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Workday)
  1b. Match      Glassdoor listings matched to the company's own job posting (description + Apply link), daily
  2. Pre-filter  free local rules set aside jobs you'd never apply to (wrong title, non-US, no sponsorship...)
  3. Score       free AI models rate each remaining job 1-10 against your base resume
- 4. Queue       your rules (score, title, level, pay, company cap...), dead links dropped, a resume picked per job
+ 3b. Tailor     jobs scoring 6 get a resume tailored to them (Claude Sonnet, fact-checked); 7+ use your resume as is
+ 4. Queue       your rules (score, title, level, pay, company cap...), dead links dropped, a resume picked per job;
+                watchlist jobs first, role sets mixed 3:2:1
  5. Group       each job sorted by site: Glassdoor->Workday, Workday, Glassdoor, LinkedIn, other sign-in sites, other
  6. Apply       open the next group as tabs and apply yourself, or let Claude apply in Chrome
  7. Track       every outcome logged; Gmail replies tracked; a local dashboard shows it all
@@ -82,7 +86,7 @@ Each run is a fresh `claude -p` in an empty folder, alternating the two methods.
 - **Model.** Free tiers, using your own keys, unless you choose Claude (below). A plain `applypilot run` uses Gemini (`gemini-2.0-flash`) if you set a Gemini key. The optional background pipeline (`local-patches/pipeline.sh`) uses every key you have, in turn: several free Gemini models first, then OpenRouter once a day (about 45 jobs on a free Gemma model) if you set that key, then several free Groq models. When one model's daily quota runs out it moves to the next. It is not one shared OpenRouter model, and no Claude usage is involved.
 - **Scoring with Claude Haiku instead (optional).** In `config/env.txt` set `LLM_PROVIDER=claude-cli` and `LLM_MODEL=haiku`, then run `setup.sh`. It installs ApplyPilot 0.3.0 with `local-patches/llm.py` and `config.py`, which add a Claude option (each job is one `claude -p --model haiku` call with no tools). No Gemini or Groq key is needed. It uses your Claude plan, the same one `/apply` uses, so the background pipeline caps it at `CLAUDE_SCORE_PER_CYCLE` (default 40) jobs a cycle and `CLAUDE_SCORE_DAILY` (default 300) a day. A plain `applypilot run` has no cap, so limit it yourself (`APPLYPILOT_SCORE_LIMIT=50 applypilot run score`).
 - **Resume.** Every job is scored against the same **base resume** (`resumes/resume.txt`, the text copy of the resume you gave in setup), with the contact lines removed. The tailored versions are only for uploading; they don't change scores.
-- **Score.** 1-10 for fit. The queue keeps jobs at or above `min_score` (default 7; senior titles need `senior_min_score`). Scores can be wrong, so look over what goes out in the first few days.
+- **Score.** 1-10 for fit. The queue keeps jobs at or above `min_score` (default 7; senior titles need `senior_min_score`), plus jobs in `tailor_score_band` once they have a tailored resume ([score bands](#score-bands-tailor-or-apply-as-is)). Scores can be wrong, so look over what goes out in the first few days.
 
 ### Site groups and the order they're worked in
 
@@ -104,6 +108,62 @@ The queue is worked one group at a time in that order, best jobs first inside ea
 Workday makes you sign in per company. Sign in once in the first tab of that company's group, and the rest reuse it. By default neither the scripts nor Claude ever create accounts, type passwords or solve CAPTCHAs: those tabs stay open for you, marked `WAITING - needs you`.
 
 See [Applying on Workday](#applying-on-workday) to let Claude sign in, create the accounts and read the verification emails for you.
+
+## Your search: role sets, watchlist, schedule, tailoring
+
+All optional, all in `config/settings.json` (and `config/companies.json` for the watchlist).
+
+### Role sets (three priorities)
+
+`role_sets` holds up to three groups of job titles, priority 1 first. Each has `queries` (what to search for), a `title_pattern` (which job titles belong to it) and, optionally, its own `resume`.
+
+| Stage | How the priority is used |
+|---|---|
+| Searching | Every scan searches **all** sets, taking one query from each in turn (P1, P2, P3, P1, ...). If a board starts refusing requests part way through, every set has still had its turn. |
+| Scoring | The daily scoring limit goes to watchlist jobs first, then P1, then P2, then P3. |
+| Applying | Inside each site group the queue mixes the sets by `role_set_weights` (default `[3, 2, 1]`: three P1 jobs, two P2, one P3, again). P1 leads, but P2 and P3 jobs still go out while they're new. |
+
+After changing the sets, run `python3 "ApplyPilot setup/auto/role_sets.py" --write-searches` (rewrites the `queries:` list in `searches.yaml`) and `setup.sh`. With role sets, leave `scan_title_keep` empty: every set's `title_pattern` is used.
+
+### Company watchlist
+
+List the companies you want watched in `config/companies.json` (copy `companies.example.json`): a name and the careers page URL. `auto/watchlist.py` reads each company's public job board, with no browser and no AI:
+
+- Greenhouse, Lever, Ashby, Workable, SmartRecruiters and Workday (`*.myworkdayjobs.com`, `myworkdaysite.com`) are read directly.
+- For a careers page on the company's own site, it looks for one of those boards linked from the page, then tries the company name as a board name. What it finds is remembered in `auto/watchlist_boards.json`.
+- A company with none of those is listed under "check by hand" in the digest.
+
+Openings whose title fits a role set (and passes your excluded titles and US-only rule) are added as jobs under site `watchlist`. They are scored first and go first in their site group. Each opening is reported once, in `Applications/watchlist/<date>.md`, with a Mac notification when anything is new.
+
+In Claude Code: `/watchlist add <url> [name]`, `/watchlist list`, `/watchlist check` (a dry run). By hand: `python3 "ApplyPilot setup/auto/watchlist.py" --dry-run`.
+
+### Twice-a-day schedule
+
+`python3 "ApplyPilot setup/auto/install_schedule.py"` (after `setup.sh`) installs two background jobs on your Mac:
+
+- **The scan**, at each of `scan_times` (default `07:00` and `16:00`, your Mac's clock): the watchlist, then the job boards, then the Glassdoor bridge and the free pre-filter. A scan missed while the Mac slept runs when it wakes.
+- **The pipeline**, all the time: scoring, tailoring and queueing what the scans found. It no longer searches on its own.
+
+`--print` shows what it would install, and `--uninstall` removes both. Applying is never scheduled: it runs only when you start `/apply`. Logs are in `~/.applypilot/logs/`.
+
+### Score bands: tailor or apply as is
+
+| Score | What happens |
+|---|---|
+| `min_score` and up (default 7) | Applied to with your resume as it is (or the role set's resume) |
+| `tailor_score_band` (default `[6, 6]`) | `auto/tailor_queue.py` writes a resume tailored to the job, then it's queued with that PDF |
+| Below | Not applied to |
+
+Tailoring uses Claude Sonnet with the kit's tailoring rules, about 5 cents of plan usage a job, at most `tailor_daily` (default 30) a day. Each version is checked before it's used:
+
+1. **Facts.** Any number that isn't in your base resume, or a tool or skill from the job post that your resume doesn't have, gets one retry asking Claude to take it out. If it's still there, the job is rejected.
+2. **ATS.** The tailored version must score at least as well as your base resume on `ats_check.py` against that job post.
+
+Kept versions are saved in `resumes/tailored/` and listed in `auto/tailored.json`. A rejected job isn't tried again or applied to. `python3 "ApplyPilot setup/auto/tailor_queue.py" --status` lists them, and `--dry-run` tailors one job and shows the checks without saving anything. Set `tailor_score_band` to `[0, 0]` to turn tailoring off.
+
+### How many a day
+
+`daily_target` caps confirmed applications per day. Each application in Chrome takes about 3 to 6 minutes, so a high target (200) means many hours of browser time and, usually, two `/apply` sessions side by side. Scoring has to keep up too: allow roughly 4 scored jobs per application (`CLAUDE_SCORE_DAILY` in `config/env.txt`). The dashboard shows the real rate, so adjust after the first week.
 
 ## Running a session
 
@@ -358,6 +418,10 @@ See your usage in Claude under Settings > Usage.
 | `ApplyPilot setup/setup_wizard.py` | The terminal version of the setup questions |
 | `ApplyPilot setup/auto/build_queue.py` | Every filter rule, site groups and the order |
 | `ApplyPilot setup/auto/site_groups.py`, `open_tabs.py` | Site grouping; opening a group as tabs |
+| `ApplyPilot setup/auto/role_sets.py` | Role sets: search order, the 3:2:1 apply mix, writing `searches.yaml` ([guide](#role-sets-three-priorities)) |
+| `ApplyPilot setup/auto/watchlist.py`, `.claude/commands/watchlist.md` | Company watchlist and `/watchlist` ([guide](#company-watchlist)) |
+| `ApplyPilot setup/auto/tailor_queue.py` | Tailored resumes for jobs in `tailor_score_band` ([guide](#score-bands-tailor-or-apply-as-is)) |
+| `ApplyPilot setup/auto/install_schedule.py` | Installs the twice-a-day scan and the pipeline on your Mac ([guide](#twice-a-day-schedule)) |
 | `ApplyPilot setup/auto/glassdoor_bridge.py` | Daily: Glassdoor listings matched to the company's own Ashby / Greenhouse / Lever / Workable posting |
 | `ApplyPilot setup/auto/apply_task_prompt.md` | The rulebook an agent follows when applying |
 | `ApplyPilot setup/auto/workday_login.py` | Optional Workday sign-in: sign-in page type, login, accounts per company, Gmail verification codes ([guide](#applying-on-workday)) |

@@ -19,7 +19,8 @@ COMMON = {"I", "A", "An", "The", "And", "Or", "For", "With", "To", "In", "On", "
 
 
 def numbers(text):
-    return {n.strip(".,") for n in re.findall(r"\d[\d,./%+$]*", text)}
+    # 2026-12-06: digits inside a name (EC2, S3, J2EE) aren't figures; was: any digit run, so a new "J2EE" counted as "2"
+    return {n.strip(".,") for n in re.findall(r"(?<![A-Za-z0-9])\d[\d,./%+$]*", text)}
 
 
 def names(text):

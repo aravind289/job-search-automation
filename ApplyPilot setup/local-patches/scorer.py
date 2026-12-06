@@ -19,7 +19,7 @@ from applypilot.llm import get_client
 # [local patch] job filters come from your settings: setup.sh copies settings.py and config/settings.json to ~/.applypilot
 import sys as _sys
 _sys.path.insert(0, os.path.expanduser("~/.applypilot"))
-from settings import SETTINGS as _S, rx as _rx, words as _words  # noqa: E402
+from settings import SETTINGS as _S, rx as _rx, words as _words, role_set_rank as _role_set_rank  # noqa: E402
 
 log = logging.getLogger(__name__)
 
@@ -228,7 +228,9 @@ def _priority(job: dict) -> tuple:
         t = 2
     loc = 0 if _PREFERRED_LOC.search(job.get("location") or "") else 1
     tech = 0 if is_tech_company(job) else 1
-    return (t, tech, loc)
+    # [local patch 2026-12-06] watchlist companies' jobs first, then role set priority (P1 before P2 before P3)
+    watch = 0 if job.get("site") == "watchlist" else 1
+    return (watch, _role_set_rank(title), t, tech, loc)
 
 
 def run_scoring(limit: int = 0, rescore: bool = False) -> dict:

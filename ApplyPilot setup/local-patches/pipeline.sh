@@ -2,6 +2,8 @@
 # Continuous ApplyPilot pipeline: scan -> score -> enrich, forever.
 # Run by launchd (label set in config/settings.json, launchd_label). Logs: ~/.applypilot/logs/pipeline-YYYYMMDD.log
 # - Discovery (job-board scan) starts every 3 hours, in the background, unless one is already running.
+#   2026-12-06: when auto/install_schedule.py has set up scheduled scans ($A/scan_times exists), discovery runs only
+#   at those times (scan.sh: company watchlist, then the job boards) and this loop just scores, tailors and queues.
 # - Each cycle scores first (jobs that already have descriptions), then enriches new listings for at most
 #   ENRICH_MAX seconds, so slow or failing enrichment can never hold up scoring.
 # - Scoring uses every free key each cycle: Gemini first (each model capped per cycle),
@@ -63,7 +65,7 @@ score_with() {
 while true; do
   L="$A/logs/pipeline-$(date +%Y%m%d).log"
   now=$(date +%s)
-  if [ $((now - last_discover)) -ge 10800 ] && ! pgrep -f "applypilot run discover" >/dev/null; then
+  if [ ! -f "$A/scan_times" ] && [ $((now - last_discover)) -ge 10800 ] && ! pgrep -f "applypilot run discover" >/dev/null; then
     log "starting discover"
     ( nice -n 10 applypilot run discover >> "$L" 2>&1; log "discover finished (exit $?)" ) &
     last_discover=$now
@@ -122,6 +124,9 @@ while true; do
     for m in $GROQ_MODELS; do score_with groq "$m" "$GROQ_LIMIT" https://api.groq.com/openai/v1 "$GROQ_KEY"; done
   fi
   fi  # end free-model rotation
+
+  # 2026-12-06: jobs scored in tailor_score_band get a checked, tailored resume (Claude Sonnet, capped by tailor_daily)
+  [ -n "$REPO" ] && python3 "$REPO/auto/tailor_queue.py" --limit 5 >> "$L" 2>&1
 
   # every 10 newly ready 8+ jobs, queue an application batch for Claude and Codex (free; same as Apply now)
   [ -n "$REPO" ] && python3 "$REPO/auto/apply_trigger.py" >> "$L" 2>&1

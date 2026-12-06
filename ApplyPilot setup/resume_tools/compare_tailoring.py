@@ -31,21 +31,8 @@ sys.path.insert(0, str(HERE))
 from ats_check import check, has  # noqa: E402
 from check_facts import problems  # noqa: E402
 from sample_jds import TECH_TERMS, TERMS  # noqa: E402
+from tailor_rules import ASK, KIT_RULES, resume_from  # noqa: E402  (moved there 2026-12-06)
 
-# the tailoring rules /setup gives Claude (.claude/commands/setup.md, section 3, step 2)
-KIT_RULES = ("You tailor resumes. Rewrite the base resume for the job: a headline and summary aimed at the role, the most "
-             "relevant bullets first, wording that matches the job post's terms where the base resume genuinely supports "
-             "them, and skills reordered. Keep every employer, title, date, school and number exactly as in the base. "
-             "Do not add experience, tools, results or responsibilities that aren't in the base resume. Keep it to one "
-             "page if the base is one page.")
-ASK = """Tailor my resume to the job posting below. Only use facts that are in my resume: keep every employer, title, date, school and number exactly as written, and don't add experience, tools, results or responsibilities I don't have.
-End with the complete tailored resume as plain text (no tables or markdown; '•' for bullets), between a line containing only <<<RESUME and a line containing only RESUME>>>.
-
-=== MY RESUME ===
-{resume}
-
-=== JOB POSTING ===
-{jd}"""
 METHODS = {
     "without skill": {"prefix": "", "skill": False},
     "with skill": {"prefix": "Use the job-application-optimizer skill. ", "skill": True},
@@ -73,12 +60,6 @@ def run_once(method, prompt, model, budget):
         raise RuntimeError(f"{method}: claude -p failed (exit {p.returncode}): {(p.stderr or p.stdout)[-500:]}")
     out["_seconds"] = round(took, 1)
     return out
-
-
-def resume_from(text):
-    """The tailored resume between the markers, else ''."""
-    m = re.search(r"<<<RESUME\s*\n(.*?)\n\s*RESUME>>>", text or "", re.S)
-    return m.group(1).strip() if m else ""
 
 
 def jd_keywords(jd):

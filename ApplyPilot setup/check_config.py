@@ -54,6 +54,37 @@ def load(path):
         return None, f"not valid JSON (line {e.lineno}: {e.msg})"
 
 
+def role_set_problems(settings):
+    """2026-12-06: role sets, the tailoring band and scan times (all optional) must be usable if given."""
+    out, field = [], lambda f, issue: {"file": "config/settings.json", "field": f, "issue": issue}
+    sets = settings.get("role_sets") or []
+    if len(sets) > 3:
+        out.append(field("role_sets", "at most three role sets"))
+    for i, r in enumerate(sets):
+        if not r.get("queries"):
+            out.append(field(f"role_sets[{i}].queries", "no job titles to search for"))
+        try:
+            re.compile(r.get("title_pattern") or "")
+            if not r.get("title_pattern"):
+                out.append(field(f"role_sets[{i}].title_pattern", "empty"))
+        except re.error as e:
+            out.append(field(f"role_sets[{i}].title_pattern", f"not a valid pattern ({e})"))
+        if r.get("resume") and not (ROOT / r["resume"]).is_file():
+            out.append(field(f"role_sets[{i}].resume", f"resume not found: {r['resume']}"))
+    band = settings.get("tailor_score_band")
+    if band is not None and not (isinstance(band, list) and len(band) == 2 and all(isinstance(x, int) for x in band) and band[0] <= band[1]):
+        out.append(field("tailor_score_band", "two whole scores, low then high, e.g. [6, 6]"))
+    for t in settings.get("scan_times") or []:
+        if not re.fullmatch(r"([01]?\d|2[0-3]):[0-5]\d", str(t)):
+            out.append(field("scan_times", f"{t!r} is not HH:MM"))
+    companies = CONFIG / "companies.json"
+    if companies.exists():
+        data, err = load(companies)
+        if err:
+            out.append({"file": "config/companies.json", "field": None, "issue": err})
+    return out
+
+
 def problems(workday=False):
     out = []
     for name, fields in PERSONAL.items():
@@ -95,6 +126,7 @@ def problems(workday=False):
                 if v.get("file") and not (ROOT / v["file"]).is_file():
                     out.append({"file": "config/settings.json", "field": "resumes.variants",
                                 "issue": f"variant not found (remove it or add the file): {v['file']}"})
+            out += role_set_problems(real)
     searches = CONFIG / "searches.yaml"
     if workday:
         pass  # a single Workday test doesn't search or score

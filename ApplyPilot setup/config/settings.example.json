@@ -82,6 +82,25 @@
   "_workday_signin": "Off by default. When enabled, the apply agent signs in to each company's Workday site with your profile email and WORKDAY_PASSWORD from config/env.txt, creates the account if there isn't one (create_accounts), and reads the verification email in a Gmail tab in your Chrome (email_codes_from_gmail). It never signs in through Google, Microsoft, Okta or Auth0, and never solves CAPTCHAs. Use a password you don't use anywhere else.",
   "workday_signin": {"enabled": false, "create_accounts": true, "email_codes_from_gmail": true},
 
+  "_role_sets": "Optional: up to three groups of job titles, priority 1 first. Every scan searches all of them in turn (round robin), scoring takes priority 1 first, and the apply queue mixes them by role_set_weights. title_pattern decides which set a job title belongs to; with role sets, an empty scan_title_keep keeps every set's titles. Optional \"resume\": the file to send for that set. Run auto/role_sets.py --write-searches to copy the queries into searches.yaml.",
+  "role_sets": [
+    {"name": "Product management", "priority": 1, "queries": ["product manager", "technical product manager"], "title_pattern": "product manag"},
+    {"name": "Product owner", "priority": 2, "queries": ["product owner"], "title_pattern": "product owner"},
+    {"name": "Analysis", "priority": 3, "queries": ["business analyst"], "title_pattern": "analyst"}
+  ],
+
+  "_role_set_weights": "How the apply queue mixes the role sets: 3, 2, 1 = three priority-1 jobs, then two priority-2, then one priority-3, and again.",
+  "role_set_weights": [3, 2, 1],
+
+  "_tailor_score_band": "Jobs scoring in this range (low, high) are applied to only with a resume tailored to the job by auto/tailor_queue.py (Claude Sonnet, fact-checked and ATS-checked). Jobs at min_score or above use your resume as it is. [0, 0] turns tailoring off.",
+  "tailor_score_band": [6, 6],
+
+  "_tailor_daily": "At most this many tailored resumes a day (each is about 5 cents of Claude usage).",
+  "tailor_daily": 30,
+
+  "_scan_times": "When the job search runs each day (this Mac's clock), once auto/install_schedule.py is installed: watchlist companies first (config/companies.json), then the job boards.",
+  "scan_times": ["07:00", "16:00"],
+
   "_launchd_label": "Name of the macOS background job that runs the scan pipeline.",
   "launchd_label": "com.applypilot.pipeline"
 }

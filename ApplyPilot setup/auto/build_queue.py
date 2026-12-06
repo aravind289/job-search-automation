@@ -18,7 +18,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 import dashboard as d  # parse_salary, resolve_company, DB
-from settings import SETTINGS as S, rx, words, resume_for
+from settings import SETTINGS as S, rx, words, resume_for, ROLE_SETS, role_set_rank
+from role_sets import interleave
 
 from job_url import normalize as norm
 from us_only import non_us_location
@@ -50,6 +51,16 @@ COMPANY_CAP, CAP_DAYS = int(S["company_cap"]), int(S["company_cap_days"])
 PREFERRED = rx(S["preferred_title_pattern"])
 STAFFING = words(S["staffing_firms"])
 REGIONS = [rx(p) for p in S["region_priority"]]
+# 2026-12-06: scores in tailor_score_band qualify only once tailor_queue.py has made a checked, tailored resume for the job
+TAILOR_LO, TAILOR_HI = (int(x) for x in S["tailor_score_band"])
+TAILORED_FILE = HERE / "tailored.json"
+TAILORED = json.loads(TAILORED_FILE.read_text()) if TAILORED_FILE.exists() else {}
+
+
+def tailored_resume(url):
+    """The tailored PDF made for this job (keyed by its posting url), if it passed the checks and still exists."""
+    t = TAILORED.get(norm(url or "")) or {}
+    return t["pdf"] if t.get("status") == "ready" and t.get("pdf") and Path(t["pdf"]).exists() else None
 
 
 def score_ok(title, score):
@@ -169,9 +180,15 @@ def is_dead(url):
     return page_problem(url) == "dead"
 
 
-def title_problem(title, score, location):
-    """Reason a job is ruled out by its title, score or location, else None."""
-    if not score_ok(title, score): return "below your score minimum for this title"
+def in_band(title, score):
+    """Score is in tailor_score_band (and the title isn't a senior one, which needs senior_min_score)."""
+    return TAILOR_LO <= score <= TAILOR_HI and not SENIOR.search(title)
+
+
+def title_problem(title, score, location, tailored=False):
+    """Reason a job is ruled out by its title, score or location, else None. `tailored`: it has a checked tailored resume."""
+    if not score_ok(title, score) and not (tailored and in_band(title, score)):
+        return "tailored resume not made yet" if in_band(title, score) else "below your score minimum for this title"
     if LEVELS.search(title): return "excluded level (title_exclude_levels)"
     if S["us_only"] and non_us_location(location): return "outside the US"
     if EXCLUDE_TITLE.search(title): return "excluded title (title_exclude)"
@@ -180,7 +197,7 @@ def title_problem(title, score, location):
 
 c = sqlite3.connect(f"file:{d.DB}?mode=ro", uri=True)
 c.row_factory = sqlite3.Row
-FLOOR = min(MIN_SCORE, SPECIAL_MIN)
+FLOOR = min(MIN_SCORE, SPECIAL_MIN, TAILOR_LO)
 
 if "--links" in sys.argv:  # scored jobs with no apply link yet: open the posting, copy its Apply link, save with set_link.sh
     rows = c.execute("SELECT * FROM jobs WHERE fit_score>=? AND applied_at IS NULL AND "
@@ -207,7 +224,8 @@ for r in c.execute("SELECT * FROM jobs WHERE fit_score>=? AND applied_at IS NULL
     if k in dead: why["posting gone"] += 1; continue
     if k in screened: why["apply page refuses sponsorship / needs citizenship"] += 1; continue
     title = r["title"] or ""
-    problem = title_problem(title, r["fit_score"], r["location"])
+    tailored = tailored_resume(r["url"])
+    problem = title_problem(title, r["fit_score"], r["location"], bool(tailored))
     if problem: why[problem] += 1; continue
     if EXCLUDE.search(title + " " + desc[:2500]): why["excluded industry"] += 1; continue
     if NEED_SPONSORSHIP and SPON.search(desc): why["no sponsorship / clearance"] += 1; continue
@@ -222,7 +240,8 @@ for r in c.execute("SELECT * FROM jobs WHERE fit_score>=? AND applied_at IS NULL
     q.append({"score": r["fit_score"], "title": title, "company": company, "location": r["location"],
               "salary": r["salary"], "pay": hi or lo, "apply": a, "url": r["url"], "easy": any(x in a for x in EASY),
               "source": r["site"], "group": group_for(r["site"], a), "needs_account": needs_account(a),
-              "preferred": bool(PREFERRED.search(title)), "resume": resume_for(title)})
+              "preferred": bool(PREFERRED.search(title)), "resume": tailored or resume_for(title), "tailored": bool(tailored),
+              "role_set": role_set_rank(title), "watchlist": r["site"] == "watchlist"})
 
 # fetch each apply page once (in parallel, free): drop gone postings and pages whose own text refuses
 # sponsorship; both are remembered so no agent ever opens them
@@ -258,15 +277,30 @@ for j in q:
         done[key] += 1
     kept.append(j)
 q = kept
+
+
+def mix(jobs):
+    """Watchlist companies' jobs first, then the role sets mixed by role_set_weights (3:2:1), then titles in no set.
+    The order above (score first) is kept inside each part."""
+    rest = [j for j in jobs if not j["watchlist"]]
+    sets = [[j for j in rest if j["role_set"] == i] for i in range(len(ROLE_SETS))]
+    return ([j for j in jobs if j["watchlist"]] + interleave(sets, S["role_set_weights"])
+            + [j for j in rest if j["role_set"] >= len(ROLE_SETS)])
+
+
 # 2026-12-03: work the queue site group by site group (apply_order); inside a group the order above is kept.
 # Sorted after the company cap so the cap still keeps each company's best-scoring jobs. Was: score order across all sites.
-q.sort(key=lambda j: GROUP_RANK[j["group"]])
+# 2026-12-06: inside a group, watchlist jobs first, then role sets mixed 3:2:1 (mix). Was: score order only.
+q = [j for g in sorted(GROUP_RANK, key=GROUP_RANK.get) for j in mix([x for x in q if x["group"] == g])]
 (HERE / "queue.json").write_text(json.dumps(q, indent=1))
 print("skipped:", dict(why))
 if NEED_SPONSORSHIP:
     print("h1b tiers:", dict(collections.Counter(j["h1b"] for j in q)))
 print("by site, in apply order:", ", ".join(f"{LABELS[g]} {n}" for g, n in sorted(counts(q).items(), key=lambda x: GROUP_RANK[x[0]])))
+if ROLE_SETS:
+    print("by role set:", ", ".join(f"P{i + 1} {sum(j['role_set'] == i for j in q)}" for i in range(len(ROLE_SETS))),
+          f"| watchlist {sum(j['watchlist'] for j in q)} | tailored resumes {sum(j['tailored'] for j in q)}")
 print(f"TO APPLY: {len(q)}  ({sum(j['easy'] for j in q)} easy one-page forms)  showing top {min(SHOW, len(q))}")
 for i, j in enumerate(q[:SHOW], 1):
     pay = f"${j['pay']/1000:.0f}k" if j["pay"] else "pay n/a"
-    print(f"{i}. [{j['group']} {j['score']} {pay}{' easy' if j['easy'] else ''} h1b:{j['h1b']}] {j['title'][:55]} | {j['company']} | {(j['location'] or '')[:30]} | {j['apply']}")
+    print(f"{i}. [{j['group']} {j['score']}{' tailored' if j['tailored'] else ''} {pay}{' easy' if j['easy'] else ''} h1b:{j['h1b']}] {j['title'][:55]} | {j['company']} | {(j['location'] or '')[:30]} | {j['apply']}")

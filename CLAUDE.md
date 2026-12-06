@@ -31,6 +31,8 @@ Follow `.claude/commands/setup.md`. In short:
 - `/apply` (`.claude/commands/apply.md`) applies through Claude in Chrome, site group by site group (`auto/site_groups.py`, order from `apply_order` in settings).
 - `/workday-test <url>` (`.claude/commands/workday-test.md`) is a dry-run test on one Workday job the person picks. It only needs `check_config.py --workday` to pass (no searches or scoring key).
 - Scoring uses the person's free API keys, unless they set `LLM_PROVIDER=claude-cli` in `config/env.txt` (then Claude, `LLM_MODEL`, default Haiku, capped per day). Keep free, local checks ahead of anything that uses Claude.
+- `/watchlist` (`.claude/commands/watchlist.md`) manages the company watchlist (`config/companies.json`, `auto/watchlist.py`). Role sets, score bands, the twice-daily schedule and automatic tailoring are described in README.md, "Your search".
+- `auto/install_schedule.py` installs background jobs on the person's Mac (launchd): ask before running it, like `setup.sh`.
 - Write and tailor resumes on Sonnet: hand the writing to a subagent with `model: "sonnet"` (Agent tool), whether you follow the `/setup` rules or the `job-application-optimizer` skill, then run `resume_tools/check_facts.py` on the result.
 
 ## Rules
