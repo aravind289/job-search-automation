@@ -34,6 +34,10 @@ OPENROUTER_FALLBACK=google/gemma-4-26b-a4b-it:free   # used for the rest of the 
 OPENROUTER_RETRY_COST=5   # requests a rate-limited pass burns on retries before it stops (llm.py _MAX_RETRIES)
 OPENROUTER_STAMP="$A/.openrouter-last-day"   # date of the last OpenRouter pass
 ENRICH_MAX=600   # seconds of enrichment per cycle; the rest continues next cycle
+# 2026-12-06: LLM_PROVIDER=claude-cli in .env scores with Claude (LLM_MODEL, default haiku) on the Claude plan instead of
+# the free models. Capped per cycle and per day so scoring can't use up the plan that /apply needs.
+CLAUDE_PER_CYCLE_DEFAULT=40
+CLAUDE_DAILY_DEFAULT=300
 last_discover=0
 cycle=0
 
@@ -72,6 +76,26 @@ while true; do
   [ -n "$REPO" ] && python3 "$REPO/auto/prefilter.py" >> "$L" 2>&1
 
   cycle=$((cycle + 1))
+  env_val() { grep "^$1=" "$A/.env" | tail -1 | cut -d= -f2-; }
+  if [ "$(env_val LLM_PROVIDER)" = "claude-cli" ]; then
+    # Claude scoring replaces the free-model rotation (those model names would go to the Claude CLI and fail)
+    model=$(env_val LLM_MODEL); model=${model:-haiku}
+    per_cycle=$(env_val CLAUDE_SCORE_PER_CYCLE); per_cycle=${per_cycle:-$CLAUDE_PER_CYCLE_DEFAULT}
+    daily=$(env_val CLAUDE_SCORE_DAILY); daily=${daily:-$CLAUDE_DAILY_DEFAULT}
+    stamp="$A/.claude-scored-$(date +%Y-%m-%d)"
+    scored=$(cat "$stamp" 2>/dev/null || echo 0)
+    limit=$((daily - scored)); [ "$limit" -gt "$per_cycle" ] && limit=$per_cycle
+    if [ "$limit" -gt 0 ]; then
+      log "score (claude $model, up to $limit; $scored of $daily today)"
+      T=$(mktemp)
+      APPLYPILOT_SCORE_LIMIT=$limit LLM_PROVIDER=claude-cli LLM_MODEL=$model nice -n 10 applypilot run score > "$T" 2>&1
+      cat "$T" >> "$L"
+      echo $((scored + $(grep -c '\] score=[0-9]' "$T"))) > "$stamp"
+      rm -f "$T"
+    else
+      log "claude scoring: daily cap of $daily reached"
+    fi
+  else
   for m in $GEMINI_MODELS; do score_with gemini "$m" "$GEMINI_LIMIT"; done
   # read each cycle, so adding the key to .env takes effect without restarting the pipeline
   OPENROUTER_KEY=$(grep '^OPENROUTER_API_KEY=' "$A/.env" | cut -d= -f2-)
@@ -97,6 +121,7 @@ while true; do
   if [ -n "$GROQ_KEY" ]; then
     for m in $GROQ_MODELS; do score_with groq "$m" "$GROQ_LIMIT" https://api.groq.com/openai/v1 "$GROQ_KEY"; done
   fi
+  fi  # end free-model rotation
 
   # every 10 newly ready 8+ jobs, queue an application batch for Claude and Codex (free; same as Apply now)
   [ -n "$REPO" ] && python3 "$REPO/auto/apply_trigger.py" >> "$L" 2>&1

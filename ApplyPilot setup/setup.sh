@@ -32,7 +32,7 @@ echo "Using $($PY --version)"
 $PY -m venv "$HOME/.applypilot-venv"
 source "$HOME/.applypilot-venv/bin/activate"
 pip install -q --upgrade pip
-pip install -q applypilot
+pip install -q "applypilot==0.3.0"   # the version local-patches/ was made from
 pip install -q --no-deps python-jobspy
 pip install -q pydantic tls-client requests markdownify regex curl_cffi
 
@@ -45,7 +45,19 @@ cp "$CFG/env.txt" "$HOME/.applypilot/.env"
 cp "$HERE/settings.py" "$HOME/.applypilot/settings.py"
 cp "$CFG/settings.json" "$HOME/.applypilot/config/settings.json"
 echo "$HERE" > "$HOME/.applypilot/repo_path"  # lets the background pipeline find this folder
-grep -qE "^(GEMINI|GROQ|OPENROUTER)_API_KEY=.+" "$HOME/.applypilot/.env" || echo "!! No API key in config/env.txt yet - add one, then re-run this script."
+# 2026-12-06: scoring with Claude (LLM_PROVIDER=claude-cli) needs the patched llm.py and config.py; back up the originals once
+if grep -q "^LLM_PROVIDER=claude-cli" "$CFG/env.txt"; then
+  PKG=$(python -c "import applypilot, os; print(os.path.dirname(applypilot.__file__))")
+  for f in llm.py config.py; do
+    [ -f "$PKG/$f.orig" ] || cp "$PKG/$f" "$PKG/$f.orig"
+    cp "$HERE/local-patches/$f" "$PKG/$f"
+  done
+  echo "Scoring with Claude ($(grep '^LLM_MODEL=' "$CFG/env.txt" | cut -d= -f2- | sed 's/^$/haiku/')): installed local-patches/llm.py and config.py (originals kept as .orig)."
+elif grep -qE "^(GEMINI|GROQ|OPENROUTER)_API_KEY=.+" "$HOME/.applypilot/.env"; then
+  :
+else
+  echo "!! No scoring set up in config/env.txt yet - add a Gemini or Groq key (or LLM_PROVIDER=claude-cli), then re-run this script."
+fi
 
 # 4. Check setup
 applypilot doctor || true

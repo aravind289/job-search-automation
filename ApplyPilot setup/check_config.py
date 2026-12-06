@@ -117,8 +117,9 @@ def problems(workday=False):
         out.append({"file": "config/env.txt", "field": None, "issue": "missing"})
     elif workday:
         pass
-    elif not re.search(r"^(GEMINI|GROQ|OPENROUTER)_API_KEY=\S+", env.read_text(), re.M):
-        out.append({"file": "config/env.txt", "field": "API key", "issue": "needs at least one key (Gemini or Groq are free)"})
+    elif not re.search(r"^(GEMINI|GROQ|OPENROUTER)_API_KEY=\S+|^LLM_PROVIDER=claude-cli\s*$", env.read_text(), re.M):
+        out.append({"file": "config/env.txt", "field": "API key",
+                    "issue": "needs at least one key (Gemini or Groq are free), or LLM_PROVIDER=claude-cli to score with Claude"})
     settings, _ = load(CONFIG / "settings.json")
     if workday and settings is not None and not settings.get("workday_signin", {}).get("enabled"):
         out.append({"file": "config/settings.json", "field": "workday_signin.enabled", "issue": "set to true to test Workday sign-in"})

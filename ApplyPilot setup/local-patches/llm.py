@@ -5,12 +5,16 @@ Auto-detects provider from environment:
   GEMINI_API_KEY  -> Google Gemini (default: gemini-2.0-flash)
   OPENAI_API_KEY  -> OpenAI (default: gpt-4o-mini)
   LLM_URL         -> Local llama.cpp / Ollama compatible endpoint
+  LLM_PROVIDER=claude-cli -> Claude Code CLI (`claude -p`), uses your Claude subscription  [local patch, 2026-12-06]
 
 LLM_MODEL env var overrides the model name for any provider.
 """
 
 import logging
 import os
+import shutil
+import subprocess
+import tempfile
 import time
 
 import httpx
@@ -31,6 +35,9 @@ def _detect_provider() -> tuple[str, str, str]:
     openai_key = os.environ.get("OPENAI_API_KEY", "")
     local_url = os.environ.get("LLM_URL", "")
     model_override = os.environ.get("LLM_MODEL", "")
+
+    if os.environ.get("LLM_PROVIDER", "").lower() == "claude-cli":
+        return (_CLAUDE_CLI, model_override or "haiku", "")
 
     if gemini_key and not local_url:
         return (
@@ -74,6 +81,10 @@ _MAX_RATE_WAIT = 90  # [local patch] longer requested waits = quota used up; giv
 
 _GEMINI_COMPAT_BASE = "https://generativelanguage.googleapis.com/v1beta/openai"
 _GEMINI_NATIVE_BASE = "https://generativelanguage.googleapis.com/v1beta"
+
+# Sentinel base_url for the Claude Code CLI provider.
+_CLAUDE_CLI = "claude-cli"
+_CLAUDE_CLI_TIMEOUT = 300  # seconds
 
 
 class LLMClient:
@@ -145,6 +156,38 @@ class LLMClient:
         data = resp.json()
         return data["candidates"][0]["content"]["parts"][0]["text"]
 
+    # -- Claude Code CLI ----------------------------------------------------
+
+    def _chat_claude_cli(self, messages: list[dict]) -> str:
+        """Run a one-shot `claude -p` call. temperature/max_tokens are not supported."""
+        claude = shutil.which("claude")
+        if not claude:
+            raise RuntimeError("LLM_PROVIDER=claude-cli but the `claude` CLI is not on PATH.")
+
+        system = "\n\n".join(m["content"] for m in messages if m["role"] == "system")
+        convo = [m for m in messages if m["role"] != "system"]
+        if len(convo) == 1:
+            prompt = convo[0]["content"]
+        else:
+            prompt = "\n\n".join(f"[{m['role'].upper()}]\n{m['content']}" for m in convo)
+
+        cmd = [claude, "-p", "--model", self.model, "--tools", "", "--disable-slash-commands",
+               "--no-session-persistence", "--output-format", "text"]
+        if system:
+            cmd += ["--system-prompt", system]
+
+        # Neutral cwd so no project CLAUDE.md leaks into the prompt.
+        result = subprocess.run(
+            cmd, input=prompt, capture_output=True, text=True,
+            timeout=_CLAUDE_CLI_TIMEOUT, cwd=tempfile.gettempdir(),
+        )
+        if result.returncode != 0:
+            raise RuntimeError(
+                f"claude CLI failed (exit {result.returncode}): "
+                f"{(result.stderr or result.stdout).strip()[:300]}"
+            )
+        return result.stdout.strip()
+
     # -- OpenAI-compat API --------------------------------------------------
 
     def _chat_compat(
@@ -199,6 +242,18 @@ class LLMClient:
             first = messages[0]
             if first.get("role") == "user" and not first["content"].startswith("/no_think"):
                 messages = [{"role": first["role"], "content": f"/no_think\n{first['content']}"}] + messages[1:]
+
+        if self.base_url == _CLAUDE_CLI:
+            for attempt in range(_MAX_RETRIES):
+                try:
+                    return self._chat_claude_cli(messages)
+                except (RuntimeError, subprocess.TimeoutExpired) as exc:
+                    if attempt == _MAX_RETRIES - 1:
+                        raise
+                    wait = min(_RATE_LIMIT_BASE_WAIT * (2 ** attempt), 60)
+                    log.warning("claude CLI call failed (%s). Retrying in %ds (%d/%d)",
+                                exc, wait, attempt + 1, _MAX_RETRIES)
+                    time.sleep(wait)
 
         for attempt in range(_MAX_RETRIES):
             try:

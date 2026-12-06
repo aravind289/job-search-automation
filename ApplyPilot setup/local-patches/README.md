@@ -8,7 +8,10 @@ Modified copies of ApplyPilot files. Editing these copies changes nothing: insta
 | `scorer.py` | `~/.applypilot-venv/lib/python3.11/site-packages/applypilot/scoring/scorer.py` |
 | `us_only.py` | `~/.applypilot-venv/lib/python3.11/site-packages/applypilot/us_only.py` (copy of `auto/us_only.py`; keep identical) |
 | `jobspy.py`, `workday.py`, `smartextract.py` | `.../applypilot/discovery/` (each `_location_ok` now rejects non-US places first, remote or not) |
-| `llm.py` | `~/.applypilot-venv/lib/python3.11/site-packages/applypilot/llm.py` (gives up on a model when it asks to wait over 90 s) |
+| `llm.py` | `~/.applypilot-venv/lib/python3.11/site-packages/applypilot/llm.py` (gives up on a model when it asks to wait over 90 s; adds `LLM_PROVIDER=claude-cli`, scoring with `claude -p --model $LLM_MODEL`) |
+| `config.py` | `.../applypilot/config.py` (lets scoring run with `LLM_PROVIDER=claude-cli` and no API key) |
+
+All patches are made from ApplyPilot 0.3.0, the version `setup.sh` installs. With `LLM_PROVIDER=claude-cli` in `config/env.txt`, `setup.sh` installs `llm.py` and `config.py` itself (keeping the originals as `.orig`), and `pipeline.sh` scores with Claude only, within `CLAUDE_SCORE_PER_CYCLE` and `CLAUDE_SCORE_DAILY`.
 
 The OpenRouter pass runs only when `OPENROUTER_API_KEY=` is set in `~/.applypilot/.env` (read every cycle, no restart needed) and at most once a day; `~/.applypilot/.openrouter-last-day` records the day it last ran.
 
