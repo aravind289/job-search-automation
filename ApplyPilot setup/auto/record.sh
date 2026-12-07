@@ -37,6 +37,8 @@ for j in jobs:
             print(f"WARNING: resume mismatch. Queue assigned {os.path.basename(j['resume'])}, submission used {used or 'nothing recorded'}.", file=sys.stderr)
         break
 PY
+  # 2026-12-07: a tailored resume leaves <tailored_dir>/ready/ and is renamed with the company, title and date
+  [ -n "${RESUME_FILE:-}" ] && RESUME_FILE=$(python3 "$HERE/file_resume.py" "$RESUME_FILE" "$CO" "$TI" 2>/dev/null || echo "$RESUME_FILE")
   python3 "$HERE/../tracker/resumes.py" record --company "$CO" --title "$TI" --url "$URL" \
     --resume "${RESUME_FILE:-}" --agent "${APPLY_AGENT:-}" || echo "Resume log failed; record it with tracker/resumes.py record." >&2
 fi

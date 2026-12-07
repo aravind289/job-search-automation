@@ -159,7 +159,7 @@ Tailoring uses Claude Sonnet with the kit's tailoring rules, about 5 cents of pl
 1. **Facts.** Any number that isn't in your base resume, or a tool or skill from the job post that your resume doesn't have, gets one retry asking Claude to take it out. If it's still there, the job is rejected.
 2. **ATS.** The tailored version must score at least as well as your base resume on `ats_check.py` against that job post.
 
-Kept versions are saved in `resumes/tailored/` and listed in `auto/tailored.json`. A rejected job isn't tried again or applied to. `python3 "ApplyPilot setup/auto/tailor_queue.py" --status` lists them, and `--dry-run` tailors one job and shows the checks without saving anything. Set `tailor_score_band` to `[0, 0]` to turn tailoring off.
+Kept versions wait in `<tailored_dir>/ready/` (setting `tailored_dir`, default `resumes/tailored`) and are listed in `auto/tailored.json`. Once an application with one is submitted, `record.sh` moves it up to `<tailored_dir>/`, named `<base resume>_<company>_<title>_<date>.pdf`, so you can see which resume went to which company. A rejected job isn't tried again or applied to. `python3 "ApplyPilot setup/auto/tailor_queue.py" --status` lists them, and `--dry-run` tailors one job and shows the checks without saving anything. Set `tailor_score_band` to `[0, 0]` to turn tailoring off.
 
 ### How many a day
 

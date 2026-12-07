@@ -98,6 +98,9 @@
   "_tailor_daily": "At most this many tailored resumes a day (each is about 5 cents of Claude usage).",
   "tailor_daily": 30,
 
+  "_tailored_dir": "Where tailored resumes go (relative to this folder, or a full path). Waiting ones are in ready/; once an application is submitted, its resume moves up a level, named with the company, title and date.",
+  "tailored_dir": "resumes/tailored",
+
   "_scan_times": "When the job search runs each day (this Mac's clock), once auto/install_schedule.py is installed: watchlist companies first (config/companies.json), then the job boards.",
   "scan_times": ["07:00", "16:00"],
 

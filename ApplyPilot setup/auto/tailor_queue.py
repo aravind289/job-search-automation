@@ -2,7 +2,7 @@
 """Tailor the resume for jobs that scored in tailor_score_band (default: 6), so they can be applied to.
 
   python3 tailor_queue.py                 -> tailors up to --limit jobs (default 5), within tailor_daily per day
-  python3 tailor_queue.py --dry-run       -> one job: shows the checks, saves the text under resumes/tailored/, records nothing
+  python3 tailor_queue.py --dry-run       -> one job: shows the checks, saves the text under <tailored_dir>/ready/, records nothing
   python3 tailor_queue.py --status        -> what has been tailored, kept and rejected
 
 2026-12-06: added. Jobs scoring min_score (7) or more go out with your current resume; jobs in the band only go out
@@ -11,10 +11,11 @@ with a resume tailored to them. For each one (watchlist companies first, then ro
   2. fact check: any number not in the base resume, or a job-post term the base resume doesn't have, gets one retry
      asking Claude to remove it; still there -> rejected
   3. ATS check (ats_check.py with the job post): the tailored version must score at least as well as the base
-  4. PDF (to_pdf.py) in resumes/tailored/, recorded in tailored.json; build_queue.py then queues the job with that PDF
+  4. PDF (to_pdf.py) in <tailored_dir>/ready/, recorded in tailored.json; build_queue.py then queues the job with that PDF
 A rejected job is never retried and is not applied to. Run by ~/.applypilot/pipeline.sh after each scoring pass.
 """
 import argparse
+import hashlib
 import json
 import re
 import shutil
@@ -44,7 +45,7 @@ from us_only import non_us_location  # noqa: E402
 
 DB = Path.home() / ".applypilot" / "applypilot.db"
 RECORD = HERE / "tailored.json"
-OUT = KIT / "resumes" / "tailored"
+OUT = ROOT / S["tailored_dir"] / "ready"  # 2026-12-07: tailored_dir in settings; file_resume.py moves it up on submission
 LO, HI = (int(x) for x in S["tailor_score_band"])
 SENIOR = rx(S["senior_title_pattern"])
 SKIP_TITLE = rx(list(S["title_exclude"]) + list(S["title_exclude_levels"]))
@@ -208,7 +209,9 @@ def main():
         except Exception as e:  # leave it untried, so the next pass can try again
             print(f"  ! {j['title'][:50]} | {j['company']}: {e}")
             continue
-        name = slug(today(), j["company"], j["title"])
+        name = Path(S["resumes"]["default"]).stem + "_" + slug(j["company"], j["title"])  # unique per job: one try each
+        if (OUT / f"{name}.pdf").exists():  # same company and title, another posting
+            name += "_" + hashlib.sha1(j["url"].encode()).hexdigest()[:6]
         entry = {"title": j["title"], "company": j["company"], "score": j["score"], "apply": j["apply"], "date": today(),
                  "status": r["status"], "reason": r["reason"], "ats_base": r["ats_base"], "ats": r["ats"], "cost": r["cost"],
                  "pdf": None}

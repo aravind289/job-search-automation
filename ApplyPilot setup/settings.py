@@ -50,6 +50,7 @@ DEFAULTS = {
     # 2026-12-06: scores in this band are applied to only with a resume tailored to the job (auto/tailor_queue.py)
     "tailor_score_band": [6, 6],
     "tailor_daily": 30,
+    "tailored_dir": "resumes/tailored",
     "scan_times": ["07:00", "16:00"],
 }
 
