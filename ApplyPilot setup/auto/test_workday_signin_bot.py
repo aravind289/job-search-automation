@@ -19,6 +19,12 @@ class MailText(unittest.TestCase):
         self.assertEqual(bot.wl.find_code(bot.mail_text(m))["code"], "482913")
 
 
+class Verify(unittest.TestCase):
+    def test_td_bank_notice_means_verify(self):
+        self.assertTrue(bot.VERIFY_TEXT.search("An email has been sent to you. Please verify your account."))
+        self.assertFalse(bot.VERIFY_TEXT.search("Wrong email address or password"))
+
+
 class Captcha(unittest.TestCase):
     def test_workday_no_captcha_box_is_not_a_captcha(self):
         self.assertNotIn("noCaptcha", bot.CAPTCHA)

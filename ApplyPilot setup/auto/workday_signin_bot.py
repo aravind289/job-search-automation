@@ -61,7 +61,8 @@ A = {"apply": '[data-automation-id="adventureButton"]', "manual": '[data-automat
 CAPTCHA = ('iframe[src*="recaptcha"][src*="anchor"]:not([src*="size=invisible"]), iframe[src*="recaptcha"][title*="challenge"], '
            'iframe[src*="hcaptcha"]:not([src*="invisible"]), iframe[src*="challenges.cloudflare.com"]')
 IN_USE = re.compile(r"already (in use|exists|registered)|account with this email", re.I)
-VERIFY_TEXT = re.compile(r"verify your (email|account)|verification (email|code)|we('ve| have) sent|check your email", re.I)
+VERIFY_TEXT = re.compile(r"verify your (email|account)|verification (email|code)|we('ve| have) sent|an email has been sent|"
+                         r"check your email", re.I)
 
 
 def env_value(name):
@@ -106,7 +107,8 @@ def verification_mail(user, app_password, since, company, timeout=WAIT_MAIL, pol
             for folder in ("INBOX", "[Gmail]/Spam"):
                 if box.select(f'"{folder}"', readonly=True)[0] != "OK":
                     continue
-                q = "newer_than:1h (workday OR myworkday" + "".join(f' OR "{w}"' for w in words) + ")"
+                # no quotes inside: the whole query is sent as one quoted IMAP string
+                q = "newer_than:1h (workday OR myworkday" + "".join(f" OR {w}" for w in words) + ")"
                 typ, data = box.uid("SEARCH", "X-GM-RAW", f'"{q}"')
                 for uid in reversed((data[0] or b"").split()):
                     typ, msg_data = box.uid("FETCH", uid, "(BODY.PEEK[])")
@@ -252,8 +254,8 @@ def wait_after(page, seconds=15):
         if visible(page, CAPTCHA):
             return "captcha"
         err = errors(page)
-        if err:
-            return "in_use" if IN_USE.search(err) else f"error: {err}"
+        if err:  # TD Bank shows "An email has been sent to you. Please verify your account." in the error box
+            return "verify" if VERIFY_TEXT.search(err) else "in_use" if IN_USE.search(err) else f"error: {err}"
         try:
             if VERIFY_TEXT.search(page.locator("body").inner_text()[:4000]):
                 return "verify"
