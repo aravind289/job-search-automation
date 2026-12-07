@@ -161,6 +161,11 @@ Tailoring uses Claude Sonnet with the kit's tailoring rules, about 5 cents of pl
 
 Kept versions wait in `<tailored_dir>/ready/` (setting `tailored_dir`, default `resumes/tailored`) and are listed in `auto/tailored.json`. Once an application with one is submitted, `record.sh` moves it up to `<tailored_dir>/`, named `<base resume>_<company>_<title>_<date>.pdf`, so you can see which resume went to which company. A rejected job isn't tried again or applied to. `python3 "ApplyPilot setup/auto/tailor_queue.py" --status` lists them, and `--dry-run` tailors one job and shows the checks without saving anything. Set `tailor_score_band` to `[0, 0]` to turn tailoring off.
 
+### Reports: each scan and each application run
+
+- **After every scheduled scan**, `auto/scan_report.py` writes `Applications/runs/<date>_<time>.md` and shows a Mac notification. Problems come first, each with a plain explanation: a step that failed, job boards that blocked the search, company Workday sites that refused it, and a scan that found nothing new. Then it lists new jobs by source and each step's summary.
+- **After `/apply`** (for example `/apply 10` to stop after 10 submissions), `auto/apply_report.py` reads the Claude Code session and lists, for each job: company, title, outcome, the resume sent, time taken, model calls, tokens and cost at API prices. The rows go to `Applications/apply_runs.csv`, which opens in Excel or Numbers. You can run it again at any time, for example `--since 2026-12-01`.
+
 ### How many a day
 
 `daily_target` caps confirmed applications per day. Each application in Chrome takes about 3 to 6 minutes, so a high target (200) means many hours of browser time and, usually, two `/apply` sessions side by side. Scoring has to keep up too: allow roughly 4 scored jobs per application (`CLAUDE_SCORE_DAILY` in `config/env.txt`). The dashboard shows the real rate, so adjust after the first week.
