@@ -29,7 +29,7 @@ Run `check_config.py --workday` again until it prints "Ready for a Workday test"
 
 Tell them in three short lines, and get a yes:
 - This is a dry run: Claude fills everything up to the Review page and does not click Submit.
-- If they have no account at this company, a real Workday account is created with their email and `WORKDAY_PASSWORD`, and Claude opens their Gmail in a new tab to read only the verification email.
+- If they have no account at this company, `auto/workday_signin_bot.py` creates a real Workday account with the sign-in email and `WORKDAY_PASSWORD`, and reads only the verification email over IMAP (`GMAIL_APP_PASSWORD` in `env.txt`). Claude never types the password.
 - They can watch in Chrome; CAPTCHAs, and Google / Microsoft / Okta sign-ins, are left to them.
 
 ## 4. Run the test
@@ -47,7 +47,7 @@ Give a table, one row per stage, with ✅ worked, ⚠️ needed a fix or a guess
 | Job page and Apply | |
 | Sign-in page type (`workday` / `sso`) | |
 | Signed in, or account created | |
-| Verification email found in Gmail | |
+| Verification email found by the sign-in script | |
 | Code or link used | |
 | Resume uploaded and read by Workday | |
 | My Information | |

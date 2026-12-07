@@ -235,6 +235,8 @@ Workday is the site most big employers use for applications, and the hardest one
 - **Long forms.** Five or six pages (My Information, My Experience, Application Questions, Voluntary Disclosures, Self Identify, Review) and many screening questions.
 - **Resume parsing.** Workday reads your resume to pre-fill your work history, and often gets employers, dates or schools wrong.
 
+> **How sign-in is typed (2026-12-07).** Claude in Chrome won't type passwords or verification codes into websites, even when you allow it. So the typing is done by `auto/workday_signin_bot.py`, a Playwright script on your Mac. It attaches to the agent's tab in the **apply Chrome**, a separate Chrome profile started with `bash "ApplyPilot setup/auto/apply_chrome.sh"` that has the Claude extension installed. The script signs in or creates the account, and reads the verification email over IMAP with a Gmail app password (`GMAIL_APP_PASSWORD` in `env.txt`, read-only). The agent never sees the password. Check the email setup with `workday_signin_bot.py --test-mail`, and the page detection without typing anything with `workday_signin_bot.py "<job link>" --check`.
+
 There are two ways to handle it:
 
 | | You sign in (default) | Claude signs in (optional) |

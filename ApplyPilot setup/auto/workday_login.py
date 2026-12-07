@@ -5,7 +5,7 @@ already have an account. Only used when "workday_signin" -> "enabled" is true in
   python3 workday_login.py status                  -> is it on, is a password set (never prints the password)
   python3 workday_login.py page <url>              -> sso | workday | other
                                                       sso = Google / Microsoft / Okta / Auth0: never signed in to
-  python3 workday_login.py login <apply url>       -> JSON: email, password, company account key, has_account
+  python3 workday_login.py login <apply url>       -> JSON: email, company account key, has_account (no password)
   python3 workday_login.py mark <apply url> <created|signed_in|failed> [note]
   python3 workday_login.py gmail "<company>"       -> Gmail search link for that company's newest Workday verification email
   python3 workday_login.py code < email.txt        -> JSON: the verification code and/or link found in the email's text
@@ -108,7 +108,7 @@ def login(url, path=ACCOUNTS, env=ENV):
     if not key:
         raise RuntimeError(f"Not a Workday link: {url}")
     pw = password(env)
-    email = (profile().get("personal") or {}).get("email", "")
+    email = opt.get("email") or (profile().get("personal") or {}).get("email", "")  # 2026-12-07: workday_signin.email
     if not pw or not email:
         raise RuntimeError("Set WORKDAY_PASSWORD in config/env.txt and personal.email in config/profile.json.")
     acct = load_accounts(path).get(key, {})
@@ -147,12 +147,18 @@ def main(argv):
     cmd = argv[0] if argv else ""
     if cmd == "status":
         opt = options()
-        print(json.dumps({**opt, "password_set": bool(password()), "accounts": len(load_accounts())}))
+        try:  # 2026-12-07: what auto/workday_signin_bot.py needs
+            gmail = bool(re.search(r"^GMAIL_APP_PASSWORD=\S", ENV.read_text(), re.M))
+        except OSError:
+            gmail = False
+        print(json.dumps({**opt, "password_set": bool(password()), "gmail_app_password_set": gmail,
+                          "accounts": len(load_accounts())}))
     elif cmd == "page" and len(argv) == 2:
         print(page_kind(argv[1]))
     elif cmd == "login" and len(argv) == 2:
         try:
-            print(json.dumps(login(argv[1])))
+            # 2026-12-07: the password stays out of the agent's context; workday_signin_bot.py types it
+            print(json.dumps({k: v for k, v in login(argv[1]).items() if k != "password"}))
         except RuntimeError as e:
             sys.exit(str(e))
     elif cmd == "mark" and len(argv) in (3, 4):
