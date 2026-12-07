@@ -150,7 +150,9 @@ def sessions(since, transcript=None):
     start = datetime.combine(since, datetime.min.time(), TZ).timestamp()
     found = []
     for p in PROJECTS.glob("*/*.jsonl"):
-        if p.stat().st_mtime >= start and "apply_control.py" in p.read_text(errors="ignore"):
+        text = p.read_text(errors="ignore") if p.stat().st_mtime >= start else ""
+        # an apply session ran record.sh as a command; a session that only talks about it (this one) doesn't
+        if '"command":' in text and "record.sh" in text and re.search(r'"command":\s*"[^"]*record\.sh', text):
             found.append(p)
     return sorted(found, key=lambda p: p.stat().st_mtime)
 
