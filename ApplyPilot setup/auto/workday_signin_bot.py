@@ -47,7 +47,8 @@ IMAP_HOST = "imap.gmail.com"
 WAIT_MAIL = 180  # seconds to wait for a verification email
 # Workday's own markers (data-automation-id), the same on every company's site
 A = {"apply": '[data-automation-id="adventureButton"]', "manual": '[data-automation-id="applyManually"]',
-     "with_email": '[data-automation-id="SignInWithEmailButton"]', "email": 'input[data-automation-id="email"]',
+     "with_email": '[data-automation-id="SignInWithEmailButton"], [data-automation-id="CreateAccountWithEmailButton"], '
+                   'button:has-text("with email"), button:has-text("Continue with Email")', "email": 'input[data-automation-id="email"]',
      "password": 'input[data-automation-id="password"]', "verify": 'input[data-automation-id="verifyPassword"]',
      "create_link": '[data-automation-id="createAccountLink"]', "sign_in_link": '[data-automation-id="signInLink"]',
      "checkbox": 'input[data-automation-id="createAccountCheckbox"]',
@@ -201,9 +202,23 @@ def to_sign_in(page):
     return "unknown"
 
 
+def email_form(page, seconds=10):
+    """Wait for the email box, clicking 'Sign in with email' style buttons that some sites show first.
+    2026-12-07: Worldpac's site shows those buttons and a Create Account link before the form."""
+    for _ in range(seconds * 2):
+        if visible(page, A["email"]):
+            return True
+        if visible(page, A["with_email"]):
+            click(page, A["with_email"])
+        page.wait_for_timeout(500)
+    return visible(page, A["email"])
+
+
 def fill_sign_in(page, user, pw):
     if visible(page, A["sign_in_link"]) and not visible(page, A["sign_in_submit"]):
         click(page, A["sign_in_link"])
+    if not email_form(page):
+        return "error: Workday sign-in form did not appear"
     page.locator(A["email"]).first.fill(user)
     page.locator(A["password"]).first.fill(pw)
     click(page, A["sign_in_submit"])
@@ -211,9 +226,13 @@ def fill_sign_in(page, user, pw):
 
 
 def fill_create(page, user, pw):
+    # 'Sign in with email' first on some sites; the Create Account link is on the email form that opens
+    if not visible(page, A["create_link"]) and not email_form(page):
+        return "error: Workday create-account form did not appear"
     if visible(page, A["create_link"]):
         click(page, A["create_link"])
-    visible(page, A["verify"], 8000)
+    if not visible(page, A["verify"], 8000):
+        return "error: Workday create-account form did not appear"
     page.locator(A["email"]).first.fill(user)
     page.locator(A["password"]).first.fill(pw)
     page.locator(A["verify"]).first.fill(pw)
@@ -347,6 +366,12 @@ def main():
             out = run(a.url, a.check)
         except RuntimeError as e:
             out = {"result": "login_issue", "detail": str(e)}
+        except Exception as e:  # a page that doesn't behave like Workday's usual one: report it, don't crash
+            out = {"result": "login_issue", "detail": f"{type(e).__name__}: {str(e).splitlines()[0][:150]}"}
+            try:
+                wl.mark(a.url, "failed", out["detail"])
+            except ValueError:
+                pass
     print(json.dumps(out))
 
 
