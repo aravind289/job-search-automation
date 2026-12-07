@@ -98,16 +98,17 @@ class Candidates(unittest.TestCase):
                           "description TEXT)")
                 rows = [("u5", "Software Engineer", 5, "indeed"), ("u6", "Software Engineer", 6, "indeed"),
                         ("u6w", "Backend Engineer", 6, "watchlist"), ("u7", "Software Engineer", 7, "indeed"),
-                        ("u6s", "Senior Software Engineer", 6, "indeed")]
-                c.executemany("INSERT INTO jobs VALUES (?, ?, 'Co', 'Remote, US', ?, ?, 'desc', ?, '2026-12-06', NULL, '', '')",
-                              [(u, t, site, s, "https://x/" + u) for u, t, s, site in rows])
-            old = (tq.DB, tq.LO, tq.HI)
-            tq.DB, tq.LO, tq.HI = db, 6, 6
+                        ("u6s", "Senior Software Engineer", 6, "indeed"), ("u6v", "Software Engineer", 6, "indeed")]
+                c.executemany("INSERT INTO jobs VALUES (?, ?, 'Co', 'Remote, US', ?, ?, ?, ?, '2026-12-06', NULL, '', '')",
+                              [(u, t, site, s, "Visa sponsorship is not available." if u == "u6v" else "desc", "https://x/" + u)
+                               for u, t, s, site in rows])
+            old = (tq.DB, tq.LO, tq.HI, tq.S["need_sponsorship"])
+            tq.DB, tq.LO, tq.HI, tq.S["need_sponsorship"] = db, 6, 6, True
             try:
-                self.assertEqual([j["url"] for j in tq.candidates({})], ["u6w", "u6"])  # 5 and 7 out, senior out
+                self.assertEqual([j["url"] for j in tq.candidates({})], ["u6w", "u6"])  # 5 and 7 out, senior and no-sponsorship out
                 self.assertEqual([j["url"] for j in tq.candidates({"u6w": {}})], ["u6"])  # already tailored
             finally:
-                tq.DB, tq.LO, tq.HI = old
+                tq.DB, tq.LO, tq.HI, tq.S["need_sponsorship"] = old
 
 
 if __name__ == "__main__":

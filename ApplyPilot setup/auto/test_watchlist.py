@@ -57,6 +57,13 @@ class Matching(unittest.TestCase):
         self.assertFalse(w.matches({"title": "Backend Engineer", "location": "Ireland, Dublin"}, want, us_only=True))
         self.assertTrue(w.matches({"title": "Backend Engineer", "location": "Ireland, Dublin"}, want, us_only=False))
 
+    def test_no_sponsorship_is_dropped(self):
+        want = lambda t: True
+        job = {"title": "Backend Engineer", "location": "Remote, US", "text": "Visa sponsorship is not available."}
+        self.assertFalse(w.matches(job, want, us_only=True, need_sponsorship=True))
+        self.assertTrue(w.matches(job, want, us_only=True, need_sponsorship=False))
+        self.assertTrue(w.matches({**job, "text": "We sponsor H-1B."}, want, us_only=True, need_sponsorship=True))
+
     def test_rows_and_digest(self):
         results = [{"company": "Acme", "url": "https://acme.com/careers", "board": ("lever", "acme"), "error": None,
                     "new": [{"title": "Backend Engineer", "url": "u1", "apply": "https://jobs.lever.co/acme/1/apply",

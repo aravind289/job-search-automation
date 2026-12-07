@@ -22,11 +22,7 @@ LOG = HERE / "prefiltered.txt"
 TAG = "Auto-filtered (no AI): "
 
 # same rules build_queue.py applies before applying
-src = (HERE / "build_queue.py").read_text()
-ns = {"re": re}
-m = re.search(r"^SPON = .*?(?=^\S)", src, re.S | re.M)
-exec(m.group(0), ns)
-SPON = ns["SPON"]
+from sponsorship import SPON  # noqa: E402
 # 2026-12-03: account sites come from site_groups and are only set aside when include_account_sites is false
 # (was: always set aside, so Workday jobs were never scored)
 from site_groups import needs_account  # noqa: E402

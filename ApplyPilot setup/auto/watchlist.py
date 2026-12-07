@@ -36,6 +36,7 @@ import glassdoor_bridge as gb  # noqa: E402  (postings, insert, key, wanted, COL
 import recover_links as rl  # noqa: E402  (fetch, board_jobs, slugs, text_of, UA)
 from settings import CONFIG, ROLE_SETS, SETTINGS as S  # noqa: E402
 from ro_db import open_ro  # noqa: E402
+from sponsorship import SPON  # noqa: E402
 from us_only import non_us_location  # noqa: E402
 
 COMPANIES = CONFIG / "companies.json"
@@ -164,10 +165,13 @@ def describe(board, p):
     return p
 
 
-def matches(p, want=gb.wanted, us_only=None):
-    """A wanted title (role sets / scan_title_keep, minus excluded titles), and in the US when us_only is on."""
+def matches(p, want=gb.wanted, us_only=None, need_sponsorship=None):
+    """A wanted title (role sets / scan_title_keep, minus excluded titles), in the US when us_only is on, and a posting
+    that doesn't refuse visa sponsorship when need_sponsorship is on (only seen once the description is there)."""
     us_only = S["us_only"] if us_only is None else us_only
-    return want(p.get("title")) and not (us_only and non_us_location(p.get("location") or ""))
+    need_sponsorship = S["need_sponsorship"] if need_sponsorship is None else need_sponsorship
+    return (want(p.get("title")) and not (us_only and non_us_location(p.get("location") or ""))
+            and not (need_sponsorship and SPON.search(p.get("text") or "")))
 
 
 def searches():

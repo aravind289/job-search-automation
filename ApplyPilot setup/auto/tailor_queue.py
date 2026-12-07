@@ -38,6 +38,7 @@ from job_url import normalize as norm  # noqa: E402
 from ro_db import open_ro  # noqa: E402
 from sample_jds import TECH_TERMS, TERMS  # noqa: E402
 from settings import SETTINGS as S, ROOT, role_set_rank, rx  # noqa: E402
+from sponsorship import SPON  # noqa: E402
 from tailor_rules import ASK, FIX, KIT_RULES, resume_from  # noqa: E402
 from us_only import non_us_location  # noqa: E402
 
@@ -153,6 +154,8 @@ def candidates(record):
         if norm(r["url"]) in record or norm(r["application_url"]) in tried | dead:
             continue
         if SENIOR.search(title) or SKIP_TITLE.search(title) or (S["us_only"] and non_us_location(r["location"])):
+            continue
+        if S["need_sponsorship"] and SPON.search(r["full_description"]):  # never pay to tailor a job you can't take
             continue
         jobs.append({"url": r["url"], "title": title, "company": resolve_company(r)[0], "score": r["fit_score"],
                      "description": r["full_description"], "apply": r["application_url"], "site": r["site"],

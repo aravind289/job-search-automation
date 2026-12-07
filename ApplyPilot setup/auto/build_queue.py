@@ -26,9 +26,7 @@ from us_only import non_us_location
 from site_groups import NEEDS_ACCOUNT, group_for, needs_account, order_rank, counts, LABELS
 tried = {l.strip() for l in (HERE / "tried.txt").read_text().splitlines() if l.strip()} if (HERE / "tried.txt").exists() else set()
 
-SPON = re.compile(r"(not|unable to|cannot|will not|won.t|no)\s+(be\s+)?(able to\s+)?(provide\s+|offer\s+|pursue\s+)?(visa\s+|employment\s+|immigration\s+)?sponsor|"
-                  r"not eligible for (visa )?sponsorship|without (the need for |requiring )?(current or future )?(visa |employer |employment |company )?sponsorship|"
-                  r"must be (a )?u\.?s\.? citizen|citizenship.{0,20}required|security clearance|green card holders?|\bU\.?S\.? persons?\b|\bITAR\b|work in Canada", re.I)
+from sponsorship import SPON  # 2026-12-07: shared with prefilter, tailor_queue and watchlist
 NEED_SPONSORSHIP = bool(S["need_sponsorship"])
 EXCLUDE = rx(S["excluded_industries"])
 EXCLUDE_TITLE = rx(S["title_exclude"])
